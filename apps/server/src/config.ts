@@ -31,6 +31,8 @@ export const FIELD_DESCRIPTIONS = {
     'settings.clocks[].timeZone: IANA timezone id of a world clock, e.g. "Europe/Paris", "Asia/Tokyo", "Africa/Tunis".',
   'settings.oidc.issuer':
     'settings.oidc.issuer: base URL of the OpenID Connect provider (IdP), e.g. "https://accounts.google.com" or your own Keycloak/Authentik issuer. Must be a valid http(s) URL. Omit settings.oidc to disable login.',
+  'settings.oidc.redirectUri':
+    'settings.oidc.redirectUri: the full OAuth redirect URI registered with the provider, INCLUDING the protocol, e.g. "http://localhost:8000/auth/callback". It is used verbatim (the server does not add a protocol or path).',
   'settings.oidc.clientId':
     'settings.oidc.clientId: the OAuth2/OIDC client id registered with the provider for this app.',
   'settings.oidc.clientSecret':
@@ -150,6 +152,7 @@ const weatherSettingsSchema = z.object({
 
 const oidcSettingsSchema = z.object({
   issuer: urlSchema('settings.oidc.issuer'),
+  redirectUri: urlSchema('settings.oidc.redirectUri'),
   clientId: z
     .string({ message: 'settings.oidc.clientId must be a string' })
     .trim()
@@ -226,7 +229,7 @@ const describePath = (path: ReadonlyArray<PropertyKey>): keyof typeof FIELD_DESC
   }
   if (path[0] === 'settings' && path[1] === 'oidc') {
     const field = path[2];
-    if (field === 'issuer' || field === 'clientId' || field === 'clientSecret' || field === 'scope' || field === 'label') {
+    if (field === 'issuer' || field === 'redirectUri' || field === 'clientId' || field === 'clientSecret' || field === 'scope' || field === 'label') {
       return `settings.oidc.${field}`;
     }
     return 'settings.oidc.issuer';
@@ -323,6 +326,7 @@ export const readConfiguration = async (
       const current = result.data.settings.oidc;
       const overridden = {
         issuer: envIssuer ?? current?.issuer ?? '',
+        redirectUri: process.env['OIDC_REDIRECT_URI'] ?? current?.redirectUri ?? '',
         clientId: envClientId ?? current?.clientId ?? '',
         ...((process.env['OIDC_CLIENT_SECRET'] ?? current?.clientSecret) !== undefined
           ? { clientSecret: process.env['OIDC_CLIENT_SECRET'] ?? current?.clientSecret }
