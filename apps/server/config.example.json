@@ -1,0 +1,46 @@
+{
+  "settings": {
+    "searchEngine": "Search URL template opened with Enter when no app matches; use {query} as the placeholder for the typed text, e.g. https://www.google.com/search?q={query}",
+    "background": {
+      "image": "Optional background image URL (omit for a random Unsplash mountain photo)",
+      "blur": "true to blur the background, false otherwise"
+    },
+    "clocks": [
+      {
+        "name": "Display name, e.g. Paris",
+        "timeZone": "IANA timezone id, e.g. Europe/Paris"
+      }
+    ],
+    "weather": {
+      "latitude": "Latitude of the weather location, e.g. 48.8566 for Paris",
+      "longitude": "Longitude, e.g. 2.3522 for Paris",
+      "label": "Optional display name, e.g. Paris"
+    },
+    "oidc": {
+      "issuer": "OIDC provider base URL, e.g. https://accounts.google.com",
+      "clientId": "Client id registered with the provider",
+      "scope": "Optional scopes (default openid profile email)",
+      "label": "Optional login button label (default Sign in)",
+      "clientSecret": "Optional client secret for confidential clients/testing, e.g. test-client-secret for oidcmock.dev"
+    }
+  },
+  "applications": [
+    {
+      "name": "Display name of the application (required, non-empty string)",
+      "icon": "Absolute http(s) URL of the icon image, e.g. https://www.google.com/s2/favicons?domain=example.com&sz=128",
+      "url": "Absolute http:// or https:// URL opened when clicked (required)"
+    },
+    {
+      "type": "folder",
+      "name": "Folder display name (required)",
+      "icon": "Optional folder icon URL (defaults to a generic folder favicon URL)",
+      "applications": [
+        {
+          "name": "Nested app name",
+          "icon": "https://www.google.com/s2/favicons?domain=example.com&sz=128",
+          "url": "https://example.com"
+        }
+      ]
+    }
+  ]
+}

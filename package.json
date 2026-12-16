@@ -1,0 +1,22 @@
+{
+  "name": "@aminnairi/launcher",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --names server,web \"npm run dev:server\" \"npm run dev:web\"",
+    "dev:web": "npm run dev --workspace=@aminnairi/launcher-web",
+    "dev:server": "npm run dev --workspace=@aminnairi/launcher-server",
+    "build": "npm run build --workspace=@aminnairi/launcher-server && npm run build --workspace=@aminnairi/launcher-web",
+    "lint": "oxlint apps",
+    "typecheck": "tsc -p apps/web/tsconfig.app.json --noEmit && tsc -p apps/web/tsconfig.node.json --noEmit && tsc -p apps/server/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2"
+  }
+}

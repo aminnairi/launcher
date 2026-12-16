@@ -1,0 +1,24 @@
+# Production build: builds the `production` Dockerfile stage and runs it.
+# Usage:  docker compose -f compose.build.yaml up --build
+services:
+  node:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: "8000"
+      # Optional: override the OIDC registration from the environment
+      # (takes precedence over settings.oidc in config.json):
+      # OIDC_ISSUER: "https://accounts.google.com"
+      # OIDC_CLIENT_ID: "your-client-id"
+      # OIDC_CLIENT_SECRET: "your-client-secret"
+    volumes:
+      # Mount your own configuration (apps, folders, settings, OIDC, …).
+      # Remove this line to use the config.json baked into the image.
+      - type: bind
+        source: ./apps/server/config.json
+        target: /home/node/apps/server/config.json
+        read_only: true

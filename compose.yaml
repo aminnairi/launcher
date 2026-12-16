@@ -1,0 +1,15 @@
+services:
+  node:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    working_dir: /home/node
+    volumes:
+      - type: bind
+        source: .
+        target: /home/node
+    ports:
+      - "8000:8000"
+    stdin_open: true
+    tty: true
