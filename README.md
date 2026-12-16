@@ -1,4 +1,4 @@
-# @aminnairi/launcher
+# launcher
 
 **Your apps, one beautiful home screen away — a mobile-style launcher for the web, with folders, live weather, world clocks, calendar and secure sign-in.**
 
