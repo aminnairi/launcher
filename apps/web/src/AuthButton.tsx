@@ -40,7 +40,7 @@ const AuthButton = ({
           window.location.assign(data.endSessionUrl);
         } else {
           await queryClient.invalidateQueries({ queryKey: ['auth.me'] });
-          window.location.assign('/auth/login');
+          window.location.assign('/');
         }
       } catch {
         await queryClient.invalidateQueries({ queryKey: ['auth.me'] });
