@@ -75,14 +75,31 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 {
   "settings": {
     "searchEngine": "https://duckduckgo.com/?q={query}",
-    "background": { "blur": true },               // image omitted → random Unsplash mountain
-    "weather":    { "latitude": 48.8566, "longitude": 2.3522, "label": "Paris" },
+    "background": {
+      // image omitted → random Unsplash mountain
+      "blur": true
+    },
+    "weather": {
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "label": "Paris"
+    },
     "clocks": [
-      { "name": "Paris",   "timeZone": "Europe/Paris" },
-      { "name": "Tokyo",   "timeZone": "Asia/Tokyo" },
-      { "name": "Tunisia", "timeZone": "Africa/Tunis" }
+      {
+        "name": "Paris",
+        "timeZone": "Europe/Paris"
+      },
+      {
+        "name": "Tokyo",
+        "timeZone": "Asia/Tokyo"
+      },
+      {
+        "name": "Tunisia",
+        "timeZone": "Africa/Tunis"
+      }
     ],
-    "oidc": {                                      // optional — omit to disable login
+    "oidc": {
+      // optional — omit to disable login
       "issuer": "https://accounts.google.com",
       "clientId": "…",
       "scope": "openid profile email",
@@ -90,13 +107,21 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
     }
   },
   "applications": [
-    { "name": "Visual Studio Code", "icon": "https://www.google.com/s2/favicons?domain=vscode.dev&sz=128", "url": "https://vscode.dev" },
+    {
+      "name": "Visual Studio Code",
+      "icon": "https://www.google.com/s2/favicons?domain=vscode.dev&sz=128",
+      "url": "https://vscode.dev"
+    },
     {
       "type": "folder",
       "name": "Google",
       "icon": "https://www.google.com/s2/favicons?domain=drive.google.com&sz=128",
       "applications": [
-        { "name": "Mail", "icon": "https://www.google.com/s2/favicons?domain=mail.google.com&sz=128", "url": "https://mail.google.com" }
+        {
+          "name": "Mail",
+          "icon": "https://www.google.com/s2/favicons?domain=mail.google.com&sz=128",
+          "url": "https://mail.google.com"
+        }
       ]
     }
   ]
