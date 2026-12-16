@@ -101,7 +101,7 @@ const redirect = (response: ServerResponse, location: string): void => {
 
 /** GET /auth/login — start the authorization code flow (PKCE, server-side). */
 export const handleLogin = async (
-  request: IncomingMessage,
+  _request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> => {
   const settings = await getOidcSettings();
@@ -122,7 +122,8 @@ export const handleLogin = async (
 
   const parameters = new URLSearchParams({
     client_id: settings.clientId,
-    redirect_uri: `${originOf(request)}/auth/callback`,
+    // Used verbatim: the configured redirectUri already includes the protocol.
+    redirect_uri: settings.redirectUri,
     response_type: 'code',
     scope: settings.scope,
     state,
@@ -163,7 +164,8 @@ export const handleCallback = async (
     body: new URLSearchParams({
       grant_type: 'authorization_code',
       code,
-      redirect_uri: `${originOf(request)}/auth/callback`,
+      // Used verbatim: the configured redirectUri already includes the protocol.
+    redirect_uri: settings.redirectUri,
       client_id: settings.clientId,
       code_verifier: verifier,
       ...(settings.clientSecret !== undefined
@@ -211,7 +213,9 @@ export const handleCallback = async (
   redirect(response, '/');
 };
 
-/** POST /auth/logout — clear the session; returns the IdP end-session URL when available. */
+/** POST /auth/logout — clear the local session only.
+ * The client then returns to the app's own login page; it deliberately does
+ * not redirect to the provider's end-session endpoint. */
 export const handleLogout = async (
   request: IncomingMessage,
   response: ServerResponse,
@@ -219,24 +223,6 @@ export const handleLogout = async (
   const token = parseCookies(request).get(SESSION_COOKIE);
   if (token !== undefined) sessions.delete(token);
   clearCookie(response, SESSION_COOKIE);
-
-  let endSessionUrl: string | null = null;
-  try {
-    const settings = await getOidcSettings();
-    if (settings !== undefined) {
-      const document = await discover(settings.issuer);
-      if (document.end_session_endpoint !== undefined) {
-        const parameters = new URLSearchParams({
-          post_logout_redirect_uri: originOf(request),
-          client_id: settings.clientId,
-        });
-        endSessionUrl = `${document.end_session_endpoint}?${parameters.toString()}`;
-      }
-    }
-  } catch {
-    endSessionUrl = null;
-  }
-
   response.writeHead(200, { 'Content-Type': 'application/json' });
-  response.end(JSON.stringify({ endSessionUrl }));
+  response.end(JSON.stringify({ endSessionUrl: null }));
 };
