@@ -1,0 +1,144 @@
+# Contributing & architecture
+
+> User documentation lives in [README.md](README.md). This file covers
+> development setup, architecture, Docker builds, and internals.
+
+## Architecture
+
+```
+apps/
+  web/      Vite + React + TypeScript + MUI — compile-only PWA build (dist/)
+  server/   Node + Rolldown bundle (single file, builtins only) — SPA static
+            serving + tRPC + server-side OIDC flow
+config.json └─ apps/server/config.json, validated by a Zod schema
+```
+
+- The **web app is compile-only**: `vite build` emits static files into
+  `apps/web/dist/`; there is no Vite dev server. The server serves those
+  files (SPA fallback, with `/auth/*` and `/trpc/*` excluded from the
+  fallback via the PWA `navigateFallbackDenylist`) and tRPC under `/trpc`
+  on the same origin (default port **8000**).
+- The client fetches `settings` + `applications` from tRPC
+  (`configuration` procedure) on every load. Config is re-read and
+  re-validated **on each request** (`readConfiguration`), so edits apply
+  without a restart; schema mismatches are formatted with field paths and
+  human descriptions (`FIELD_DESCRIPTIONS`) and surfaced in the server log
+  and the app's error banner. Folders are enforced to **one level deep**
+  (schema shape + an explicit raw-JSON guard for a clear error).
+- **OIDC runs entirely on the server**: `GET /auth/login` (discovery,
+  PKCE verifier/state/nonce in httpOnly cookies) → IdP → `GET /auth/callback`
+  (code exchange with optional `client_secret`, userinfo fetch, in-memory
+  session + httpOnly `launcher_session` cookie) → `POST /auth/logout`.
+  `tRPC auth.me` returns the session user from that cookie. The
+  `configuration` procedure **strips `clientSecret`** before responding.
+  `settings.oidc` can be overridden by `OIDC_ISSUER` / `OIDC_CLIENT_ID` /
+  `OIDC_CLIENT_SECRET` / `OIDC_SCOPE` / `OIDC_LABEL` environment variables
+  (see the env-override block in `apps/server/src/config.ts`).
+- **PWA**: `vite-plugin-pwa` with `registerType: 'prompt'`; the update
+  dialog (`PwaUpdateDialog`, mounted on every screen — splash, login, app)
+  blocks dismissal (outside click/Esc are no-ops) until Update/Cancel.
+  The generated SW must not swallow `/auth/*` or `/trpc/*` navigations
+  (`navigateFallbackDenylist` in `vite.config.ts`) or the login redirect
+  loops against the cached app.
+
+### Monorepo layout
+
+| Path | Package |
+|---|---|
+| `apps/web` | `@aminnairi/launcher-web` (Vite + React + TS + MUI + PWA) |
+| `apps/server` | `@aminnairi/launcher-server` (Rolldown bundle; exports `./router` and `./config` types for the web app) |
+| root | `@aminnairi/launcher` (npm workspaces `apps/*`) |
+
+## Development setup
+
+Prerequisites: latest Node.js + npm (or Docker).
+
+```bash
+npm install
+npm run dev        # server watch (Rolldown + node --watch) + web compile watch
+npm run lint       # oxlint over apps/
+npm run typecheck  # strict tsc for web (app+node configs) and server
+npm run build      # production build of both workspaces
+npm run start      # run the built server (serves apps/web/dist on :8000)
+```
+
+Notes:
+
+- After editing `vite.config.ts` or adding/removing a Vite plugin, restart
+  the watch process — plugins load only at startup. Stale watch processes
+  are a common cause of `virtual:*` import errors.
+- The server reads `apps/server/config.json` by default (`CONFIG_PATH`
+  env var to override); `config.example.json` is the annotated template.
+  `config.json` itself is git-ignored and Docker-context-excluded only
+  from git, not from the Docker build (the production image bakes a
+  default copy in).
+- Testing OIDC locally: point `settings.oidc` at
+  [oidcmock.dev](https://oidcmock.dev) (`issuer: "https://oidcmock.dev"`,
+  `clientId: "launcher-dev"`, `clientSecret: "test-client-secret"` — any
+  client id works, there is no registration step; make sure the
+  *client_secret* field on its authorize page matches your settings).
+
+## Docker
+
+### Development (`Dockerfile` — `development` stage)
+
+Latest Node, `node` user, `WORKDIR /home/node`, project bind-mounted:
+
+```bash
+docker build --target development -t launcher-dev .
+docker run -it --rm -p 8000:8000 \
+  -v "$PWD:/home/node" -w /home/node launcher-dev \
+  sh -c 'npm install && npm run dev'
+```
+
+### Production build (`compose.build.yaml`)
+
+Multi-stage `build` → `production` (lean runtime: bundled server + static
+web build, `node` user, port 8000):
+
+```bash
+docker compose -f compose.build.yaml up --build
+docker compose -f compose.build.yaml down
+```
+
+### Running the published image (`compose.yaml`)
+
+`compose.yaml` is the end-user file: it pulls
+**`ghcr.io/aminnairi/launcher:0.1.0`** (not yet published — until it is,
+use `compose.build.yaml` or tag your local build accordingly), publishes
+port 8000, and bind-mounts `./apps/server/config.json` read-only over the
+baked-in default. Update with `docker compose pull && docker compose up -d`.
+
+To publish a release image:
+
+```bash
+docker build --target production -t ghcr.io/aminnairi/launcher:0.1.0 .
+docker push ghcr.io/aminnairi/launcher:0.1.0
+```
+
+## Configuration schema (reference)
+
+Defined in `apps/server/src/config.ts` (Zod, strict):
+
+- `settings.searchEngine` — URL template containing `{query}` (default Google)
+- `settings.background` — `{ image?: url, blur: boolean = false }`; omitted
+  image ⇒ random Unsplash mountain chosen client-side per load
+- `settings.weather` — `{ latitude ∈ [-90,90] = 48.8566, longitude ∈ [-180,180] = 2.3522, label? }`
+  (Open-Meteo; browser geolocation overrides when granted, settings are the fallback)
+- `settings.clocks[]` — `{ name, timeZone (IANA) }`, default Paris/Tokyo/Tunisia;
+  clocks are settings-defined only (no UI for adding)
+- `settings.oidc?` — `{ issuer: url, clientId, clientSecret?, scope = "openid profile email", label = "Sign in" }`
+- `applications[]` — union of app `{ type: "app" (default), name, icon: url, url }`
+  and folder `{ type: "folder", name, icon: url = default favicon, applications: app[] }`
+
+## Troubleshooting (development)
+
+- **Flashing / redirect loop on login** — usually a stale service worker
+  serving the cached SPA for `/auth/*`; ensure the SW denylist is built in,
+  accept the update prompt / hard-reload, and check for duplicate server
+  processes (`EADDRINUSE` in logs — sessions live in one process's memory).
+- **`virtual:pwa-register/*` CORS/protocol errors** — a watch process
+  started before `vite-plugin-pwa` was configured; restart it.
+- **Token exchange 400s** — codes are single-use; the server logs the
+  provider's exact error (`[oidc] token exchange failed …`). For oidcmock,
+  align the authorize-page `client_secret` with `settings.oidc.clientSecret`.
