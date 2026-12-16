@@ -39,13 +39,13 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./apps/server/config.json:/home/node/apps/server/config.json:ro
+      - ./config.json:/home/node/apps/server/config.json:ro
 ```
 
 - **service name** — `launcher`
 - **image** — `ghcr.io/aminnairi/launcher:0.1.0` (may not be published yet; until it is, build locally with `compose.build.yaml` — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build))
 - **port** — `8000:8000` (host 8000 → container 8000, where the server listens)
-- **volume** — bind-mounts your `apps/server/config.json` read-only so you can change apps/settings without rebuilding; remove it to use the configuration baked into the image
+- **volume** — bind-mounts your `./config.json` read-only so you can change apps/settings without rebuilding; remove it to use the configuration baked into the image
 
 Then pull and start it:
 
@@ -65,14 +65,12 @@ docker compose pull && docker compose up -d
 Prefer plain Docker without Compose?
 
 ```bash
-docker run -d --name launcher -p 8000:8000 \
-  -v "$PWD/apps/server/config.json:/home/node/apps/server/config.json:ro" \
-  ghcr.io/aminnairi/launcher:0.1.0
+docker run -d --name launcher -p 8000:8000 -v "$PWD/config.json:/home/node/apps/server/config.json:ro" ghcr.io/aminnairi/launcher:0.1.0
 ```
 
 > The image is published as `ghcr.io/aminnairi/launcher:0.1.0`. Until a release is pushed, build it locally instead — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build).
 
-Your configuration (`apps/server/config.json`) is mounted read-only into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply. Remove the volume mount to use the configuration baked into the image.
+Your configuration (`./config.json`) is mounted read-only into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply. Remove the volume mount to use the configuration baked into the image.
 
 ## ⚙️ Configuration
 
