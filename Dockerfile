@@ -1,10 +1,10 @@
-FROM node:latest AS development
+FROM node:26.15.0 AS development
 
 USER node
 WORKDIR /home/node
 
 # ---- Build stage: install workspace dependencies and compile everything ----
-FROM node:latest AS build
+FROM node:26.15.0 AS build
 
 WORKDIR /home/node
 
@@ -20,7 +20,7 @@ COPY apps/server apps/server
 RUN npm run build
 
 # ---- Production stage: static web build + bundled server, no dev tooling ----
-FROM node:latest AS production
+FROM node:26.15.0 AS production
 
 ENV NODE_ENV=production \
     PORT=8000
