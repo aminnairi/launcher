@@ -28,7 +28,26 @@
 
 ## 🚀 Getting started
 
-The easiest way to run Launcher is the published Docker image — no build step needed:
+The easiest way to run Launcher is the published Docker image — no build step needed.
+
+First, create your `compose.yaml` (if you don't already have one) with roughly this content:
+
+```yaml
+services:
+  launcher:
+    image: ghcr.io/aminnairi/launcher:0.1.0
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/server/config.json:/home/node/apps/server/config.json:ro
+```
+
+- **service name** — `launcher`
+- **image** — `ghcr.io/aminnairi/launcher:0.1.0` (may not be published yet; until it is, build locally with `compose.build.yaml` — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build))
+- **port** — `8000:8000` (host 8000 → container 8000, where the server listens)
+- **volume** — bind-mounts your `apps/server/config.json` read-only so you can change apps/settings without rebuilding; remove it to use the configuration baked into the image
+
+Then pull and start it:
 
 ```bash
 docker compose pull   # download ghcr.io/aminnairi/launcher:0.1.0
