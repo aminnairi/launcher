@@ -16,63 +16,48 @@
 - **Mobile-style launcher grid** — apps as rounded-square tiles (real icon URLs), 4 columns × N rows, with haptic feedback on tap
 - **Folders** — group apps into a folder tile (mini 2×2 preview); opens with a zoom animation over a blurred backdrop (one nesting level)
 - **Live top bar** — localized clock (click → world-clock drawer), short date (click → calendar drawer), weather, online/battery status, dark/light theme
-- **Weather (Open-Meteo)** — current position (fallback: configured location), condition icon + temperature, right drawer with feels-like, humidity, wind, precipitation, hourly **rain forecast** and 7-day forecast
+- **Weather** — current position (fallback: configured location), condition icon + temperature, right drawer with feels-like, humidity, wind, precipitation, hourly **rain forecast** and 7-day forecast
 - **World clocks** — defined in settings; click the hours to open the left drawer (Paris, Tokyo, Tunisia, …)
-- **Calendar** — top drawer with a month/year-navigable date picker, localized via the navigator's locale, with a **Today** button
+- **Calendar** — top drawer with a navigable date picker, localized via your browser language, with a **Today** button
 - **Search** — press `/` to turn the app bar into a search field filtering apps and folders; Enter with no match opens your configured search engine
 - **Background** — random Unsplash mountain photo (or your own image URL), optionally blurred, configured in settings
-- **PWA** — installable, offline-capable shell; a non-dismissable **“New Version”** dialog appears when an update is ready (service-worker `prompt` mode)
-- **OIDC sign-in (server-side)** — optional; Authorization Code + PKCE handled by the server, httpOnly session cookie, login page shown instead of the apps when signed out
-- **Dark/light themes** — MUI color schemes, toggle button (or press `T`), system-auto mode (`BrightnessAuto`), persisted in the browser
-- **Battery & connectivity indicators** — Battery API (support-detected) for level/charging; online check via Google's 1×1 pixel + Network Information API when available
+- **PWA** — installable, offline-capable shell; a non-dismissable **“New Version”** dialog appears when an update is ready
+- **OIDC sign-in** — optional; secure server-side login page shown instead of the apps when signed out
+- **Dark/light themes** — toggle button (or press `T`), system-auto mode, persisted in your browser
+- **Battery & connectivity indicators** — charge level/charging state and online/offline status at a glance
 
-## 🚀 Quick start
+## 🚀 Getting started
 
-### Prerequisites
-
-- Node.js (latest) and npm — or Docker
-
-### Run locally (compile + serve)
+The easiest way to run Launcher is the published Docker image — no build step needed:
 
 ```bash
-npm install
-npm run build     # server (Rolldown) + web (Vite/PWA)
-npm run start     # serves the app + tRPC on http://localhost:8000
+docker compose pull   # download ghcr.io/aminnairi/launcher:0.1.0
+docker compose up -d  # start it (uses ./compose.yaml)
 ```
 
-For development (watch builds):
+Then open **http://localhost:8000**.
+
+To update later:
 
 ```bash
-npm run dev       # server watch + web compile watch → http://localhost:8000
+docker compose pull && docker compose up -d
 ```
 
-> The web app is **compile-only**: there is no Vite dev server. The server (`apps/server`) serves the built files from `apps/web/dist` with SPA fallback, and also serves tRPC under `/trpc`.
-
-### Docker — development
-
-A `development` stage (latest Node, `node` user, `/home/node` workdir) with the whole project bind-mounted:
+Prefer plain Docker without Compose?
 
 ```bash
-docker compose up            # tty/stdin open, port 8000
-docker compose exec node sh  # inside the container:
-npm install                  # once
-npm run dev
+docker run -d --name launcher -p 8000:8000 \
+  -v "$PWD/apps/server/config.json:/home/node/apps/server/config.json:ro" \
+  ghcr.io/aminnairi/launcher:0.1.0
 ```
 
-### Docker — production build
+> The image is published as `ghcr.io/aminnairi/launcher:0.1.0`. Until a release is pushed, build it locally instead — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build).
 
-Multi-stage build (`build` → lean `production` runtime with only the bundled server + static web build):
-
-```bash
-docker compose -f compose.build.yaml up --build
-# → http://localhost:8000
-```
-
-`compose.build.yaml` bind-mounts your `apps/server/config.json` (read-only) so configuration stays outside the image; remove that mount to use the baked-in default.
+Your configuration (`apps/server/config.json`) is mounted read-only into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply. Remove the volume mount to use the configuration baked into the image.
 
 ## ⚙️ Configuration
 
-Everything is driven by **`apps/server/config.json`** (see `apps/server/config.example.json` for an annotated template). The file is validated with a descriptive Zod schema at startup and on every request — mismatches are reported with the field path and an explanation (server log + in-app error banner), and fixing the file takes effect without a restart.
+Everything is driven by **`apps/server/config.json`** (see `apps/server/config.example.json` for an annotated template, and [CONTRIBUTING.md](CONTRIBUTING.md) for the full schema reference).
 
 ```jsonc
 {
@@ -88,7 +73,6 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
     "oidc": {                                      // optional — omit to disable login
       "issuer": "https://accounts.google.com",
       "clientId": "…",
-      "clientSecret": "…",                          // confidential clients / testing only
       "scope": "openid profile email",
       "label": "Sign in"
     }
@@ -121,7 +105,9 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 | `settings.clocks[]` | World clocks shown in the clocks drawer (`name` + IANA `timeZone`) |
 | `settings.oidc.*` | OIDC registration; register `<origin>/auth/callback` with your provider |
 
-Environment variables: `CONFIG_PATH` (config file location), `PORT`/`HOST` (server), `WEB_DIST_PATH` (built web directory), and `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_SCOPE` / `OIDC_LABEL` to override `settings.oidc` from the environment (handy in containers).
+The file is validated on the server: if it doesn't match the expected shape, the error banner in the app (and the server log) explains exactly what's wrong — fix the file and reload, no restart needed.
+
+Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_SCOPE` / `OIDC_LABEL` to override `settings.oidc` without editing the file.
 
 ## ⌨️ Shortcuts & interactions
 
@@ -135,40 +121,16 @@ Environment variables: `CONFIG_PATH` (config file location), `PORT`/`HOST` (serv
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |
 
-## 🧱 Architecture
+## 🔒 Sign-in (OIDC, optional)
 
-```
-apps/
-  web/      Vite + React + TypeScript + MUI (PWA) — compile-only static build
-  server/   Node + Rolldown bundle — static SPA serving + tRPC + OIDC (server-side)
-config.json └─ validated Zod schema (settings, apps, folders, OIDC, …)
-```
+If `settings.oidc` is configured, Launcher shows a login page instead of the apps and sign-in runs entirely on the server (Authorization Code + PKCE, httpOnly session cookie — your client secret never reaches the browser). Register `<your-origin>/auth/callback` as a redirect URI with your provider. Omit `settings.oidc` and no login is required. For quick local testing you can point it at [oidcmock.dev](https://oidcmock.dev).
 
-- **Client** fetches its configuration from the server via **tRPC** on every load and renders the launcher grid; the built app is served by the server itself (SPA fallback, `/auth/*` and `/trpc/*` excluded from the fallback)
-- **Server** bundles to a single self-contained file (Node builtins only), validates `config.json`, serves `/trpc/configuration` and `/trpc/auth.me`, and runs the OIDC authorization-code flow (`/auth/login` → `/auth/callback` → `/auth/logout`) with an httpOnly session cookie. The client secret never leaves the server
-- **PWA** (`vite-plugin-pwa`, `prompt` mode): precached shell, and a non-dismissable update dialog when a new service worker is waiting
+## ❓ Troubleshooting
 
-## 📜 Scripts
+- **“Login failed: token exchange failed (400)”** — authorization codes are single-use: start a fresh sign-in. On oidcmock.dev also make sure the *client_secret* field on its authorize page matches your settings (`test-client-secret`); the server log (`[oidc] …`) shows the provider's exact error.
+- **Stuck loading / flashing** — accept the *New Version* update prompt (or hard-reload) so the current service worker takes over; sessions reset when the server restarts, sending you through login once more.
+- **Config errors** — the in-app banner and server log describe each mismatch in plain language; fix `config.json` and reload.
 
-```bash
-npm run dev          # server watch + web compile watch (http://localhost:8000)
-npm run dev:server   # server only
-npm run dev:web      # web compile watch only (vite build --watch)
-npm run build        # server (Rolldown) + web (Vite/PWA)
-npm run start        # run the production server bundle
-npm run lint         # oxlint
-npm run typecheck    # strict tsc for web + server
-```
+---
 
-## 🔒 Security notes
-
-- OIDC runs **server-side** (PKCE verifier, client secret, and session stay on the server); the browser only receives a sanitized public configuration (`clientSecret` is stripped) and an httpOnly, `SameSite=Lax` session cookie
-- For production IdPs prefer a **public client (PKCE, no secret)**; `clientSecret` is intended for confidential testing setups (e.g. oidcmock.dev) and is exposed to the browser in that case — don't ship it for real deployments
-- For quick local testing you can point `settings.oidc` at [oidcmock.dev](https://oidcmock.dev) (`clientId: "launcher-dev"`, `clientSecret: "test-client-secret"`)
-
-## 🛠 Troubleshooting
-
-- **“Login failed: token exchange failed (400)”** — authorization codes are single-time use: start a fresh sign-in; on oidcmock also ensure the *client_secret* field on its authorize page matches your settings (`test-client-secret`). The server logs the provider's exact error (`[oidc] …`).
-- **Stuck loading / redirect loop** — accept the *New Version* update (or hard-reload) so the current service worker takes over; sessions live in server memory and reset on server restart.
-- **Config errors** — the server log and the in-app banner list each mismatch with a plain-language explanation of the expected shape; fix `apps/server/config.json` and reload (no restart needed).
-- **Vite plugin/config changes** — restart the watch process (`npm run dev`) after editing `vite.config.ts`; plugins are loaded only at startup.
+Development, architecture, and building images from source live in [CONTRIBUTING.md](CONTRIBUTING.md).
