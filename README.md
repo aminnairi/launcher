@@ -101,6 +101,7 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
     "oidc": {
       // optional — omit to disable login
       "issuer": "https://accounts.google.com",
+      "redirectUri": "http://localhost:8000/auth/callback",
       "clientId": "…",
       "scope": "openid profile email",
       "label": "Sign in"
