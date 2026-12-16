@@ -18,6 +18,7 @@
     },
     "oidc": {
       "issuer": "OIDC provider base URL, e.g. https://accounts.google.com",
+      "redirectUri": "Full redirect URI including protocol, e.g. http://localhost:8000/auth/callback",
       "clientId": "Client id registered with the provider",
       "scope": "Optional scopes (default openid profile email)",
       "label": "Optional login button label (default Sign in)",
