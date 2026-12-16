@@ -18,7 +18,7 @@ export default defineConfig({
       workbox: {
         navigateFallbackDenylist: [/^\/auth(\/|$)/, /^\/trpc(\/|$)/],
       },
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'maskable-512x512.png'],
       manifest: {
         name: '@aminnairi/launcher',
         short_name: 'launcher',
