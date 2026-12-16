@@ -42,11 +42,6 @@ services:
       - ./config.json:/home/node/apps/server/config.json:ro
 ```
 
-- **service name** — `launcher`
-- **image** — `ghcr.io/aminnairi/launcher:0.1.0` (may not be published yet; until it is, build locally with `compose.build.yaml` — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build))
-- **port** — `8000:8000` (host 8000 → container 8000, where the server listens)
-- **volume** — bind-mounts your `./config.json` read-only so you can change apps/settings without rebuilding; remove it to use the configuration baked into the image
-
 Then pull and start it:
 
 ```bash
