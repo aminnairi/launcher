@@ -127,7 +127,7 @@ Defined in `apps/server/src/config.ts` (Zod, strict):
   (Open-Meteo; browser geolocation overrides when granted, settings are the fallback)
 - `settings.clocks[]` — `{ name, timeZone (IANA) }`, default Paris/Tokyo/Tunisia;
   clocks are settings-defined only (no UI for adding)
-- `settings.oidc?` — `{ issuer: url, clientId, clientSecret?, scope = "openid profile email", label = "Sign in" }`
+- `settings.oidc?` — `{ issuer: url, redirectUri: url (verbatim, protocol included), clientId, clientSecret?, scope = "openid profile email", label = "Sign in" }`
 - `applications[]` — union of app `{ type: "app" (default), name, icon: url, url }`
   and folder `{ type: "folder", name, icon: url = default favicon, applications: app[] }`
 
