@@ -3,17 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
-  Divider,
   Drawer,
-  IconButton,
   Stack,
   Switch,
   TextField,
   Typography,
 } from '@mui/material';
-import Add from '@mui/icons-material/Add';
-import Close from '@mui/icons-material/Close';
-import Delete from '@mui/icons-material/Delete';
 import Save from '@mui/icons-material/Save';
 import { trpc } from './trpc.ts';
 import { vibrate } from './vibrate.ts';
@@ -23,22 +18,13 @@ import type {
   SettingsFieldErrors,
 } from '@aminnairi/launcher-server/config';
 
-interface LocationDraft {
-  label: string;
-  latitude: string;
-  longitude: string;
-}
-
-interface ClockDraft {
-  name: string;
-  timeZone: string;
-}
-
 /**
- * Live settings editor (right drawer). Edits search engine, background,
- * weather locations and world clocks, then persists them to config.json
- * via the server (`settings.update`). Apps and folders are managed from
- * the launcher grid itself (speed dial), not here. Authentication
+ * Live settings editor (right drawer). Edits search engine and
+ * background, then persists them to config.json via the server
+ * (`settings.update`). Apps/folders are managed from the launcher
+ * grid itself (speed dial), weather locations from the weather
+ * drawer, and world clocks from the clocks drawer — not here.
+ * Authentication
  * settings are deliberately not editable here — they can only be
  * changed on the server.
  */
@@ -60,21 +46,11 @@ const SettingsDrawer = ({
   const [searchEngine, setSearchEngine] = useState('');
   const [backgroundImage, setBackgroundImage] = useState('');
   const [blur, setBlur] = useState(false);
-  const [locations, setLocations] = useState<Array<LocationDraft>>([]);
-  const [clocks, setClocks] = useState<Array<ClockDraft>>([]);
   const [saved, setSaved] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<SettingsFieldErrors>({});
 
   /** Type-safe exact-field error lookup (paths are SettingsField templates). */
   const fieldError = (field: SettingsField): string | undefined => fieldErrors[field];
-  const weatherError = (
-    index: number,
-    field: 'latitude' | 'longitude' | 'label',
-  ): string | undefined => fieldErrors[`weather.${index}.${field}`];
-  const clockError = (
-    index: number,
-    field: 'name' | 'timeZone',
-  ): string | undefined => fieldErrors[`clocks.${index}.${field}`];
   const clearFieldError = (field: SettingsField): void =>
     setFieldErrors((previous) => {
       if (previous[field] === undefined) return previous;
@@ -97,14 +73,6 @@ const SettingsDrawer = ({
       setSearchEngine(settings.searchEngine);
       setBackgroundImage(settings.background.image ?? '');
       setBlur(settings.background.blur);
-      setLocations(
-        settings.weather.map((location) => ({
-          label: location.label ?? '',
-          latitude: String(location.latitude),
-          longitude: String(location.longitude),
-        })),
-      );
-      setClocks(settings.clocks.map((clock) => ({ ...clock })));
       setSaved(false);
       setFieldErrors({});
     }
@@ -114,8 +82,6 @@ const SettingsDrawer = ({
     mutationFn: async (input: {
       searchEngine: string;
       background: { image: string | null; blur: boolean };
-      weather: Array<{ label: string; latitude: number; longitude: number }>;
-      clocks: Array<{ name: string; timeZone: string }>;
     }) => trpc.settings.update.mutate(input),
     onSuccess: async (result) => {
       if (!result.ok) {
@@ -134,36 +100,16 @@ const SettingsDrawer = ({
     },
   });
 
-  const updateLocation = (index: number, patch: Partial<LocationDraft>): void =>
-    setLocations((previous) =>
-      previous.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)),
-    );
-  const updateClock = (index: number, patch: Partial<ClockDraft>): void =>
-    setClocks((previous) =>
-      previous.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)),
-    );
-
   const save = (): void => {
     vibrate();
-    // Send every row as-is (even invalid ones): the server returns exact
-    // per-field errors instead of rows silently disappearing from the form.
-    const weather = locations.map((entry) => ({
-      label: entry.label.trim(),
-      latitude: Number.parseFloat(entry.latitude),
-      longitude: Number.parseFloat(entry.longitude),
-    }));
     mutation.mutate({
       searchEngine: searchEngine.trim(),
       background: {
         image: backgroundImage.trim() === '' ? null : backgroundImage.trim(),
         blur,
       },
-      weather,
-      clocks: clocks.map((entry) => ({
-        name: entry.name.trim(),
-        timeZone: entry.timeZone.trim(),
-      })),
-      // No `applications`: apps/folders are managed via the speed dial.
+      // No `applications`/`weather`/`clocks`: apps/folders via the speed
+      // dial, weather locations and world clocks in their own drawers.
     });
   };
 
@@ -250,112 +196,6 @@ const SettingsDrawer = ({
                 )}
               </Stack>
 
-              <Divider textAlign="center">
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  Weather locations
-                </Typography>
-              </Divider>
-              <Stack spacing={3}>
-                {locations.map((entry, index) => (
-                  <Stack key={index} spacing={3}>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <TextField
-                        label="Label"
-                        error={weatherError(index, 'label') !== undefined}
-                        helperText={weatherError(index, 'label')}
-                        value={entry.label}
-                        onChange={(event) => { updateLocation(index, { label: event.target.value }); clearFieldError(`weather.${index}.label`); }}
-                        size="small"
-                        sx={{ flexGrow: 1 }}
-                      />
-                      <IconButton
-                        size="small"
-                        aria-label="Remove location"
-                        onClick={() => setLocations((prev) => prev.filter((_, i) => i !== index))}
-                      >
-                        <Delete fontSize="small" />
-                      </IconButton>
-                    </Stack>
-                    <Stack direction="row" spacing={1}>
-                      <TextField
-                        label="Latitude"
-                        error={weatherError(index, 'latitude') !== undefined}
-                        helperText={weatherError(index, 'latitude')}
-                        value={entry.latitude}
-                        onChange={(event) => { updateLocation(index, { latitude: event.target.value }); clearFieldError(`weather.${index}.latitude`); }}
-                        size="small"
-                        sx={{ flexGrow: 1 }}
-                        slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-                      />
-                      <TextField
-                        label="Longitude"
-                        error={weatherError(index, 'longitude') !== undefined}
-                        helperText={weatherError(index, 'longitude')}
-                        value={entry.longitude}
-                        onChange={(event) => { updateLocation(index, { longitude: event.target.value }); clearFieldError(`weather.${index}.longitude`); }}
-                        size="small"
-                        sx={{ flexGrow: 1 }}
-                        slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-                      />
-                    </Stack>
-                  </Stack>
-                ))}
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Add />}
-                  onClick={() => setLocations((prev) => [...prev, { label: '', latitude: '48.8566', longitude: '2.3522' }])}
-                >
-                  Add location
-                </Button>
-              </Stack>
-
-              <Divider textAlign="center">
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  World clocks
-                </Typography>
-              </Divider>
-              <Stack spacing={3}>
-                {clocks.map((entry, index) => (
-                  <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <TextField
-                      label="Name"
-                      error={clockError(index, 'name') !== undefined}
-                      helperText={clockError(index, 'name')}
-                      value={entry.name}
-                      onChange={(event) => { updateClock(index, { name: event.target.value }); clearFieldError(`clocks.${index}.name`); }}
-                      size="small"
-                      sx={{ flexGrow: 1 }}
-                    />
-                    <TextField
-                      label="Timezone"
-                      error={clockError(index, 'timeZone') !== undefined}
-                      helperText={clockError(index, 'timeZone')}
-                      value={entry.timeZone}
-                      onChange={(event) => { updateClock(index, { timeZone: event.target.value }); clearFieldError(`clocks.${index}.timeZone`); }}
-                      size="small"
-                      sx={{ flexGrow: 1 }}
-                    />
-                    <IconButton
-                      size="small"
-                      aria-label="Remove clock"
-                      onClick={() => setClocks((prev) => prev.filter((_, i) => i !== index))}
-                    >
-                      <Delete fontSize="small" />
-                    </IconButton>
-                  </Stack>
-                ))}
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Add />}
-                  onClick={() => setClocks((prev) => [...prev, { name: '', timeZone: 'Europe/Paris' }])}
-                >
-                  Add clock
-                </Button>
-              </Stack>
-
-              <Divider />
               <Typography variant="body2" color="text.secondary">
                 Authentication (OIDC/local login) is managed on the server in
                 the configuration file and cannot be changed here.
@@ -375,12 +215,6 @@ const SettingsDrawer = ({
             bgcolor: 'background.paper',
           }}
         >
-          {fieldError('weather') !== undefined && (
-            <Alert severity="error">{fieldError('weather')}</Alert>
-          )}
-          {fieldError('clocks') !== undefined && (
-            <Alert severity="error">{fieldError('clocks')}</Alert>
-          )}
           {mutation.isError && (
             <Alert severity="error" sx={{ whiteSpace: 'pre-wrap' }}>
               {mutation.error instanceof Error
