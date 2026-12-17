@@ -585,7 +585,7 @@ const FolderDialog = ({
             folder !== null && displayedFolder !== null
               ? folderViewTransitionName(displayedFolder.name)
               : 'none',
-        },
+        }),
       },
     }}
     aria-labelledby="folder-dialog-title"
@@ -771,11 +771,11 @@ function App() {
 
   /**
    * Close every drawer/dialog so at most one is ever open at a time.
-   * Plain sets only — callers wrap the whole user action (close-all plus
-   * whatever opens next) in ONE withViewTransition, because the transition
-   * callback runs deferred: an update made outside it (e.g. opening a
-   * drawer right after) would flush first and then be overwritten when
-   * the deferred callback sets everything closed.
+   * Plain sets only. Callers that go through withViewTransition (the
+   * folder morph handoff in runBuiltin) must keep every update inside
+   * the transition callback, because it runs deferred: an update made
+   * outside it would flush first and then be overwritten when the
+   * deferred callback runs.
    */
   const closeAllDrawers = (): void => {
     setSettingsOpen(false);
@@ -789,16 +789,16 @@ function App() {
   /** Open exactly the URL-requested drawer (or none), closing the rest —
    *  used for launch-queue deliveries and back/forward navigation. */
   const applyDrawer = (drawer: DrawerId | null): void => {
-    withViewTransition(() => {
-      closeAllDrawers();
-      switch (drawer) {
-        case 'weather': setWeatherOpen(true); break;
-        case 'calendar': setCalendarOpen(true); break;
-        case 'clocks': setClocksOpen(true); break;
-        case 'calculator': setCalculatorOpen(true); break;
-        case null: break;
-      }
-    });
+    // No view transition: its snapshot (with named folder tiles) layers
+    // above the sliding drawer during the animation.
+    closeAllDrawers();
+    switch (drawer) {
+      case 'weather': setWeatherOpen(true); break;
+      case 'calendar': setCalendarOpen(true); break;
+      case 'clocks': setClocksOpen(true); break;
+      case 'calculator': setCalculatorOpen(true); break;
+      case null: break;
+    }
   };
 
   // Keep `?drawer=<id>` in the URL in sync with the open drawer (and
@@ -857,46 +857,37 @@ function App() {
       // digits/operators (incl. "/" and "c"); global shortcuts pause.
       if (!isTyping && !calculatorOpen && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const key = event.key.toLowerCase();
+        // Drawer/search changes apply directly (no view transition):
+        // VT snapshots layer named folder tiles above the sliding
+        // drawer mid-animation. VT is reserved for the folder morph.
         if (event.key === '/') {
           event.preventDefault();
-          withViewTransition(() => {
-            closeAllDrawers();
-            setSearchOpen(true);
-          });
+          closeAllDrawers();
+          setSearchOpen(true);
           return;
         }
         // Toggle the target drawer, closing any other open drawer first
         // (e.g. opening Weather while Settings is open closes Settings).
         if (key === 'w') {
           const wasOpen = weatherOpen;
-          withViewTransition(() => {
-            closeAllDrawers();
-            if (!wasOpen) setWeatherOpen(true);
-          });
+          closeAllDrawers();
+          if (!wasOpen) setWeatherOpen(true);
         } else if (key === 'd') {
           const wasOpen = calendarOpen;
-          withViewTransition(() => {
-            closeAllDrawers();
-            if (!wasOpen) setCalendarOpen(true);
-          });
+          closeAllDrawers();
+          if (!wasOpen) setCalendarOpen(true);
         } else if (key === 'c') {
           const wasOpen = calculatorOpen;
-          withViewTransition(() => {
-            closeAllDrawers();
-            if (!wasOpen) setCalculatorOpen(true);
-          });
+          closeAllDrawers();
+          if (!wasOpen) setCalculatorOpen(true);
         } else if (key === 'h') {
           const wasOpen = clocksOpen;
-          withViewTransition(() => {
-            closeAllDrawers();
-            if (!wasOpen) setClocksOpen(true);
-          });
+          closeAllDrawers();
+          if (!wasOpen) setClocksOpen(true);
         } else if (key === 's') {
           const wasOpen = settingsOpen;
-          withViewTransition(() => {
-            closeAllDrawers();
-            if (!wasOpen) setSettingsOpen(true);
-          });
+          closeAllDrawers();
+          if (!wasOpen) setSettingsOpen(true);
         } else if (key === 'e') {
           // Toggle edit mode (speed dial's third action); Esc also exits it.
           setEditMode((previous) => !previous);
@@ -1137,9 +1128,7 @@ function App() {
   /** Opening a built-in app always closes every drawer/dialog and the
    *  search first (normalized behavior, from folder dialog or Enter). */
   const runBuiltin = (id: BuiltinAppId): void => {
-    // One transition for the whole handoff (folder closes, drawer opens);
-    // every update inside the callback — see closeAllDrawers.
-    withViewTransition(() => {
+    const update = (): void => {
       closeAllDrawers();
       closeSearch();
       switch (id) {
@@ -1159,7 +1148,12 @@ function App() {
           setClocksOpen(true);
           break;
       }
-    });
+    };
+    // View-transition only for the folder-close morph handoff; from the
+    // grid/search the drawer simply slides in (VT snapshots would layer
+    // the named folder tiles above it mid-animation).
+    if (openFolder !== null) withViewTransition(update);
+    else update();
   };
 
   const openSearchEngine = (): void => {
@@ -1361,7 +1355,7 @@ function App() {
                 }}
               >
                 <Tooltip title="Search ( / )" placement="bottom" arrow>
-                  <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); withViewTransition(() => { closeAllDrawers(); setSearchOpen(true); }); }}>
+                  <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); closeAllDrawers(); setSearchOpen(true); }}>
                     <Search />
                   </IconButton>
                 </Tooltip>
