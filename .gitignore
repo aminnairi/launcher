@@ -28,3 +28,6 @@ dist-ssr
 
 # Local configuration (config.example.json stays tracked)
 apps/server/config.json
+
+# Node REPL history
+.node_repl_history
