@@ -1,6 +1,6 @@
 # launcher
 
-**Your apps, one beautiful home screen away — a mobile-style launcher for the web, with folders, live weather, world clocks, calendar and secure sign-in.**
+**Your apps, one beautiful home screen away — a mobile-style launcher for the web, with folders, live weather, world clocks, calendar, calculator and secure sign-in.**
 
 <p align="center">
   <img src="docs/screenshots/desktop.png" alt="Launcher desktop view" width="100%">
@@ -18,7 +18,8 @@
 - **Live top bar** — localized clock (click → world-clock drawer), short date (click → calendar drawer), weather, online/battery status, dark/light theme
 - **Weather** — current position (fallback: configured location), condition icon + temperature, right drawer with feels-like, humidity, wind, precipitation, hourly **rain forecast** and 7-day forecast
 - **World clocks** — defined in settings; click the hours to open the left drawer (Paris, Tokyo, Tunisia, …)
-- **Calendar** — top drawer with a navigable date picker, localized via your browser language, with a **Today** button
+- **Calendar** — top drawer with a navigable date picker, localized via your browser language, with a **Today** button (press `D` or open it from the System folder)
+- **Calculator** — bottom drawer with a basic four-function calculator (`+`, `-`, `×`, `÷`, `%`, `±`, backspace); press `C` or open it from the System folder
 - **Search** — press `/` to turn the app bar into a search field filtering apps and folders; Enter with no match opens your configured search engine
 - **Background** — random Unsplash mountain photo (or your own image URL), optionally blurred, configured in settings
 - **PWA** — installable, offline-capable shell; a non-dismissable **“New Version”** dialog appears when an update is ready
@@ -37,7 +38,7 @@ services:
   launcher:
     container_name: launcher
     restart: unless-stopped
-    image: ghcr.io/aminnairi/launcher:0.1.0
+    image: ghcr.io/aminnairi/launcher:latest
     ports:
       - "8000:8000"
     volumes:
@@ -47,7 +48,7 @@ services:
 Then pull and start it:
 
 ```bash
-docker compose pull   # download ghcr.io/aminnairi/launcher:0.1.0
+docker compose pull   # download ghcr.io/aminnairi/launcher:latest
 docker compose up -d  # start it (uses ./compose.yaml)
 ```
 
@@ -62,10 +63,10 @@ docker compose pull && docker compose up -d
 Prefer plain Docker without Compose?
 
 ```bash
-docker run -d --name launcher -p 8000:8000 -v "$PWD/config.json:/home/node/apps/server/config.json:ro" ghcr.io/aminnairi/launcher:0.1.0
+docker run -d --name launcher -p 8000:8000 -v "$PWD/config.json:/home/node/apps/server/config.json:ro" ghcr.io/aminnairi/launcher:latest
 ```
 
-> The image is published as `ghcr.io/aminnairi/launcher:0.1.0`. Until a release is pushed, build it locally instead — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build).
+> The image is published as `ghcr.io/aminnairi/launcher:latest`. To build it locally instead — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build).
 
 Your configuration (`./config.json`) is mounted read-only into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply. Remove the volume mount to use the configuration baked into the image.
 
@@ -152,7 +153,7 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 | `settings.weather[]` | Weather locations (`latitude`/`longitude`/`label`), shown as collapsibles in the weather drawer — a single object also works (browser geolocation is prepended when granted) |
 | `settings.clocks[]` | World clocks shown in the clocks drawer (`name` + IANA `timeZone`) |
 | `settings.auth` | `"oidc"` registration (register `<origin>/auth/callback` with your provider) or `"local"` with `email` + `password`; omit both to disable login. Legacy `settings.oidc` still works |
-| System folder | Always-present **System** folder tile containing the **Settings** app; opening it shows the live settings editor (search engine, background, weather locations, clocks, and the apps/folders themselves) that writes back to `config.json` on save and **cannot** change authentication |
+| System folder | Always-present **System** folder tile containing the **Settings**, **Weather**, **Calendar**, **Clocks** and **Calculator** system apps; opening Settings shows the live settings editor (search engine, background, weather locations, clocks, and the apps/folders themselves) that writes back to `config.json` on save and **cannot** change authentication |
 
 The file is validated on the server: if it doesn't match the expected shape, the error banner in the app (and the server log) explains exactly what's wrong — fix the file and reload, no restart needed.
 
@@ -170,7 +171,9 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |
 | `W` | Toggle weather drawer |
-| `C` / `D` | Toggle calendar drawer |
+| `C` | Toggle calculator drawer (system app) |
+| `D` | Toggle calendar drawer (system app) |
+| `?drawer=weather\|calendar\|clocks\|calculator` URL | Open that drawer on load (also the targets of the installed PWA's long-press shortcuts); the parameter is kept in sync as drawers open/close |
 | `H` | Toggle world-clocks drawer |
 | `S` | Toggle settings drawer |
 
