@@ -109,7 +109,17 @@ const CreateEntryDialog = ({ kind, initial = null, onClose, onSubmit }: CreateEn
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="xs"
+      slotProps={{
+        backdrop: {
+          sx: { backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' },
+        },
+      }}
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         {kind === 'folder' ? <CreateNewFolder /> : <Apps />}
         {editing
