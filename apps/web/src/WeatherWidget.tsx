@@ -1,4 +1,4 @@
-import { createElement, useEffect, useState } from 'react';
+import { createElement, useEffect, useId, useState } from 'react';
 import {
   Accordion,
   AccordionDetails,
@@ -182,7 +182,7 @@ const WeatherDetails = ({ data }: { data: WeatherData }) => {
                 </Stack>
               )}
               <Typography variant="body2" color="text.secondary">{round(day.tempMin)}°</Typography>
-              <Typography variant="body2" sx={{ fontWeight: 700 }}>{round(day.tempMax)}°</Typography>
+              <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>{round(day.tempMax)}°</Typography>
             </Stack>
           );
         })}
@@ -202,6 +202,7 @@ const WeatherLocationSection = ({
   onToggle: (expanded: boolean) => void;
 }) => {
   const { data, failed } = useWeatherData(location);
+  const panelId = useId();
   const label = location.label ?? `${location.latitude.toFixed(2)}°, ${location.longitude.toFixed(2)}°`;
 
   return (
@@ -209,11 +210,16 @@ const WeatherLocationSection = ({
       expanded={expanded}
       onChange={(_, isExpanded) => onToggle(isExpanded)}
       disableGutters
+      slotProps={{ transition: { unmountOnExit: true } }}
       sx={(theme) => {
         // Force the same rounded form on first/middle/last entries
         // (MUI otherwise flattens the first/last corner radii).
         const radius = Number(theme.shape.borderRadius) * 2;
         return {
+          // Keep natural height: the parent Stack is a flex column, and
+          // overflow:hidden zeroes the automatic minimum size, so without
+          // this a tall expanded section shrinks closed ones to slivers.
+          flexShrink: 0,
           borderRadius: 2,
           overflow: 'hidden',
           '&:before': { display: 'none' },
@@ -230,31 +236,28 @@ const WeatherLocationSection = ({
     >
       <AccordionSummary
         expandIcon={<ExpandMore />}
-        aria-label={`Weather in ${label}`}
-        sx={{
-          minHeight: 48,
-          '& .MuiAccordionSummary-content': { margin: 0, alignItems: 'center' },
-        }}
+        id={`${panelId}-header`}
+        aria-controls={`${panelId}-content`}
       >
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'baseline', flexGrow: 1, minWidth: 0 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>
+          <Typography component="span" variant="subtitle1" sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>
             {label}
           </Typography>
           {data !== undefined ? (
             <>
               {createElement(weatherInfo(data.current.code, data.current.isDay).Icon, { fontSize: 'small' })}
-              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+              <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>
                 {round(data.current.temperature)}°
               </Typography>
             </>
           ) : failed ? (
-            <Typography variant="body2" color="error">Unavailable</Typography>
+            <Typography component="span" variant="body2" color="error">Unavailable</Typography>
           ) : (
             <CircularProgress size={16} />
           )}
         </Stack>
       </AccordionSummary>
-      <AccordionDetails>
+      <AccordionDetails id={`${panelId}-content`} sx={{ px: { xs: 1, sm: 2 } }}>
         {failed && data === undefined ? (
           <Typography color="text.secondary">Could not load the weather here. Check your connection.</Typography>
         ) : data === undefined ? (
@@ -366,7 +369,7 @@ const WeatherWidget = ({
           backdrop: {
             sx: { backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' },
           },
-          paper: { sx: { width: { xs: '85vw', sm: 380 }, bgcolor: 'background.paper' } },
+          paper: { sx: { width: { xs: '92vw', sm: 380 }, bgcolor: 'background.paper' } },
         }}
         aria-label="Weather details"
       >
@@ -391,7 +394,7 @@ const WeatherWidget = ({
             </IconButton>
           </Stack>
 
-          <Stack spacing={1.5} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
+          <Stack spacing={1.5} sx={{ p: { xs: 1.5, sm: 2 }, pb: 3, flexGrow: 1, overflowY: 'auto' }}>
             {effectiveLocations.map((location, index) => (
               <WeatherLocationSection
                 key={`${location.label ?? 'loc'}-${location.latitude}-${location.longitude}`}
