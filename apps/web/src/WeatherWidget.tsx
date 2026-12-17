@@ -228,8 +228,15 @@ const WeatherLocationSection = ({
         };
       }}
     >
-      <AccordionSummary expandIcon={<ExpandMore />} aria-label={`Weather in ${label}`}>
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexGrow: 1, minWidth: 0 }}>
+      <AccordionSummary
+        expandIcon={<ExpandMore />}
+        aria-label={`Weather in ${label}`}
+        sx={{
+          minHeight: 48,
+          '& .MuiAccordionSummary-content': { margin: 0, alignItems: 'center' },
+        }}
+      >
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'baseline', flexGrow: 1, minWidth: 0 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>
             {label}
           </Typography>
