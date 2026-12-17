@@ -259,12 +259,9 @@ const WeatherLocationSection = ({
             {label}
           </Typography>
           {data !== undefined ? (
-            <>
-              {createElement(weatherInfo(data.current.code, data.current.isDay).Icon, { fontSize: 'small' })}
-              <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>
-                {round(data.current.temperature)}°
-              </Typography>
-            </>
+            <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>
+              {round(data.current.temperature)}°
+            </Typography>
           ) : failed ? (
             <Typography component="span" variant="body2" color="error">Unavailable</Typography>
           ) : (
@@ -283,10 +280,10 @@ const WeatherLocationSection = ({
         ) : (
           <WeatherDetails data={data} />
         )}
-        {onRemove !== undefined && (
+        {onRemove !== undefined && (data !== undefined || failed) && (
           <Button
             color="error"
-            variant="outlined"
+            variant="text"
             startIcon={<Delete />}
             onClick={() => { vibrate(); onRemove(); }}
             sx={{ mt: 2, display: 'flex', width: 'fit-content', mx: 'auto' }}
@@ -590,7 +587,7 @@ const WeatherWidget = ({
         </DialogContent>
         <DialogActions>
           <Button startIcon={<Close />} onClick={() => setPendingRemove(null)}>Cancel</Button>
-          <Button color="error" variant="contained" startIcon={<Delete />} onClick={confirmRemove}>
+          <Button color="error" variant="text" startIcon={<Delete />} onClick={confirmRemove}>
             Remove
           </Button>
         </DialogActions>
