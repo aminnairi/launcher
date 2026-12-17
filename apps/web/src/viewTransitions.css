@@ -1,0 +1,26 @@
+/*
+ * Folder open/close morph (see withViewTransition.ts): the tile and the
+ * dialog paper share a view-transition-name, so the group animation below
+ * resizes/moves the old snapshot into the new element's box. The root
+ * snapshot is not cross-faded — the page stays put underneath while only
+ * the named element morphs.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  /* Snapshots are full-bleed images of the element; let them fill the
+     morphing box instead of letterboxing while sizes differ. */
+  object-fit: cover;
+  border-radius: inherit;
+}
