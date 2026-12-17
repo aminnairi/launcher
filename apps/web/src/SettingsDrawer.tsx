@@ -11,14 +11,17 @@ import {
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Close from '@mui/icons-material/Close';
 import Delete from '@mui/icons-material/Delete';
 import Save from '@mui/icons-material/Save';
+import SettingsGear from '@mui/icons-material/Settings';
 import { trpc } from './trpc.ts';
 import { vibrate } from './vibrate.ts';
+import { useRemountOnOpen } from './useRemountOnOpen.ts';
 import type {
   SettingsField,
   SettingsFieldErrors,
@@ -54,10 +57,23 @@ type EntryDraft =
 const SettingsDrawer = ({
   open,
   onClose,
+  onOpenWeather,
+  onOpenCalendar,
+  onOpenClocks,
 }: {
   open: boolean;
   onClose: () => void;
+  onOpenWeather?: () => void;
+  onOpenCalendar?: () => void;
+  onOpenClocks?: () => void;
 }) => {
+  const openDrawer = (openTarget: (() => void) | undefined): void => {
+    if (openTarget === undefined) return;
+    vibrate();
+    onClose();
+    openTarget();
+  };
+  const mountKey = useRemountOnOpen(open);
   const queryClient = useQueryClient();
   const configuration = useQuery({
     queryKey: ['configuration'],
@@ -234,7 +250,7 @@ const SettingsDrawer = ({
       }}
       aria-label="Settings"
     >
-      <Stack sx={{ height: '100%' }}>
+      <Stack key={mountKey} sx={{ height: '100%' }}>
         <Stack
           direction="row"
           sx={{
@@ -304,11 +320,22 @@ const SettingsDrawer = ({
                 )}
               </Stack>
 
-              <Divider textAlign="left">
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  Weather locations
-                </Typography>
-              </Divider>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Divider textAlign="left" sx={{ flexGrow: 1 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                    Weather locations
+                  </Typography>
+                </Divider>
+                <Tooltip title="Open weather drawer">
+                  <IconButton
+                    size="small"
+                    aria-label="Open weather drawer"
+                    onClick={() => openDrawer(onOpenWeather)}
+                  >
+                    <SettingsGear fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
               <Stack spacing={3}>
                 {locations.map((entry, index) => (
                   <Stack key={index} spacing={3}>
@@ -364,11 +391,22 @@ const SettingsDrawer = ({
                 </Button>
               </Stack>
 
-              <Divider textAlign="left">
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  World clocks
-                </Typography>
-              </Divider>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Divider textAlign="left" sx={{ flexGrow: 1 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                    World clocks
+                  </Typography>
+                </Divider>
+                <Tooltip title="Open world clocks drawer">
+                  <IconButton
+                    size="small"
+                    aria-label="Open world clocks drawer"
+                    onClick={() => openDrawer(onOpenClocks)}
+                  >
+                    <SettingsGear fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
               <Stack spacing={3}>
                 {clocks.map((entry, index) => (
                   <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -408,6 +446,26 @@ const SettingsDrawer = ({
                   Add clock
                 </Button>
               </Stack>
+
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Divider textAlign="left" sx={{ flexGrow: 1 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                    Calendar
+                  </Typography>
+                </Divider>
+                <Tooltip title="Open calendar drawer">
+                  <IconButton
+                    size="small"
+                    aria-label="Open calendar drawer"
+                    onClick={() => openDrawer(onOpenCalendar)}
+                  >
+                    <SettingsGear fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+              <Typography variant="body2" color="text.secondary">
+                The calendar follows your browser locale — nothing to configure.
+              </Typography>
 
               <Divider textAlign="left">
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
