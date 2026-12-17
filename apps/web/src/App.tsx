@@ -66,25 +66,29 @@ const TileEditButton = ({
   label: string;
   onEdit: () => void;
 }) => (
-  <IconButton
-    size="small"
-    color="primary"
-    aria-label={label}
-    onClick={(event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      vibrate();
-      onEdit();
-    }}
-    sx={(theme) => ({
-      bgcolor: 'background.paper',
-      border: `1px solid ${theme.palette.divider}`,
-      boxShadow: theme.shadows[1],
-      '&:hover': { bgcolor: 'primary.main', color: 'common.white' },
-    })}
-  >
-    <Edit fontSize="small" />
-  </IconButton>
+  <Tooltip title={label} placement="top" arrow>
+    <IconButton
+      size="small"
+      color="primary"
+      aria-label={label}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        vibrate();
+        onEdit();
+      }}
+      sx={(theme) => ({
+        bgcolor: 'background.paper',
+        border: `1px solid ${theme.palette.divider}`,
+        boxShadow: theme.shadows[1],
+        // No hover color change on tile actions (theme hover overridden);
+        // the tooltip carries the label instead.
+        '&:hover': { bgcolor: 'background.paper' },
+      })}
+    >
+      <Edit fontSize="small" />
+    </IconButton>
+  </Tooltip>
 );
 
 /** Small delete affordance shown under a tile while edit mode is on. */
@@ -95,25 +99,29 @@ const TileDeleteButton = ({
   label: string;
   onDelete: () => void;
 }) => (
-  <IconButton
-    size="small"
-    color="error"
-    aria-label={label}
-    onClick={(event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      vibrate();
-      onDelete();
-    }}
-    sx={(theme) => ({
-      bgcolor: 'background.paper',
-      border: `1px solid ${theme.palette.divider}`,
-      boxShadow: theme.shadows[1],
-      '&:hover': { bgcolor: 'error.main', color: 'common.white' },
-    })}
-  >
-    <Delete fontSize="small" />
-  </IconButton>
+  <Tooltip title={label} placement="top" arrow>
+    <IconButton
+      size="small"
+      color="error"
+      aria-label={label}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        vibrate();
+        onDelete();
+      }}
+      sx={(theme) => ({
+        bgcolor: 'background.paper',
+        border: `1px solid ${theme.palette.divider}`,
+        boxShadow: theme.shadows[1],
+        // No hover color change on tile actions (theme hover overridden);
+        // the tooltip carries the label instead.
+        '&:hover': { bgcolor: 'background.paper' },
+      })}
+    >
+      <Delete fontSize="small" />
+    </IconButton>
+  </Tooltip>
 );
 
 /**
