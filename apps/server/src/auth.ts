@@ -1,8 +1,12 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { readConfiguration, type Configuration } from './config.ts';
+import { getAuthSettings, readConfiguration, type Configuration } from './config.ts';
 
-type OidcSettings = NonNullable<Configuration['settings']['oidc']>;
+type OidcSettings = Extract<NonNullable<Configuration['settings']['auth']>, { type: 'oidc' }>;
+type LocalAuthSettings = Extract<
+  NonNullable<Configuration['settings']['auth']>,
+  { type: 'local' }
+>;
 
 export interface SessionUser {
   subject: string;
@@ -88,8 +92,22 @@ const discover = async (issuer: string): Promise<DiscoveryDocument> => {
   return document;
 };
 
-const getOidcSettings = async (): Promise<OidcSettings | undefined> =>
-  (await readConfiguration()).settings.oidc;
+const getOidcSettings = async (): Promise<OidcSettings | undefined> => {
+  const auth = getAuthSettings((await readConfiguration()).settings);
+  return auth?.type === 'oidc' ? auth : undefined;
+};
+
+const getLocalAuthSettings = async (): Promise<LocalAuthSettings | undefined> => {
+  const auth = getAuthSettings((await readConfiguration()).settings);
+  return auth?.type === 'local' ? auth : undefined;
+};
+
+/** Create a session for a user and set the httpOnly cookie. */
+const startSession = (response: ServerResponse, user: SessionUser, ttlMs = SESSION_TTL_MS): void => {
+  const token = randomToken();
+  sessions.set(token, { user, expiresAt: Date.now() + ttlMs });
+  setCookie(response, SESSION_COOKIE, token, Math.floor(ttlMs / 1000));
+};
 
 const originOf = (request: IncomingMessage): string =>
   `http://${request.headers.host ?? 'localhost'}`;
@@ -201,12 +219,7 @@ export const handleCallback = async (
     user = { subject: info.sub, name: info.name, email: info.email, picture: info.picture };
   }
 
-  const sessionToken = randomToken();
-  sessions.set(sessionToken, {
-    user,
-    expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000,
-  });
-  setCookie(response, SESSION_COOKIE, sessionToken, SESSION_TTL_MS);
+  startSession(response, user, (tokens.expires_in ?? 3600) * 1000);
   clearCookie(response, VERIFIER_COOKIE);
   clearCookie(response, STATE_COOKIE);
   clearCookie(response, NONCE_COOKIE);
@@ -225,4 +238,39 @@ export const handleLogout = async (
   clearCookie(response, SESSION_COOKIE);
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify({ endSessionUrl: null }));
+};
+
+/** POST /auth/local-login — verify email/password against settings.auth (type "local"). */
+export const handleLocalLogin = async (
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> => {
+  const fail = (status: number, message: string): void => {
+    response.writeHead(status, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ error: message }));
+  };
+
+  let body = '';
+  for await (const chunk of request) body += String(chunk);
+  let parsed: { email?: unknown; password?: unknown };
+  try {
+    parsed = JSON.parse(body) as { email?: unknown; password?: unknown };
+  } catch {
+    return fail(400, 'Invalid JSON body');
+  }
+  const email = typeof parsed.email === 'string' ? parsed.email.trim().toLowerCase() : '';
+  const password = typeof parsed.password === 'string' ? parsed.password : '';
+
+  const auth = await getLocalAuthSettings();
+  if (auth === undefined) return fail(404, 'Local authentication is not configured');
+  if (email === '' || password === '') return fail(400, 'Email and password are required');
+
+  const hash = (value: string): Buffer => createHash('sha256').update(value).digest();
+  const emailOk = timingSafeEqual(hash(email), hash(auth.email.trim().toLowerCase()));
+  const passwordOk = timingSafeEqual(hash(password), hash(auth.password));
+  if (!emailOk || !passwordOk) return fail(401, 'Invalid email or password');
+
+  startSession(response, { subject: email, email });
+  response.writeHead(200, { 'Content-Type': 'application/json' });
+  response.end(JSON.stringify({ ok: true }));
 };
