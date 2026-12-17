@@ -9,6 +9,7 @@ import '@fontsource/inter/700.css';
 import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/600.css';
 import '@fontsource/jetbrains-mono/700.css';
+import './viewTransitions.css';
 import App from './App.tsx';
 import { theme } from './theme.ts';
 

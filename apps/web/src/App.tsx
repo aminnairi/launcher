@@ -1,4 +1,4 @@
-import { createElement, forwardRef, useEffect, useState } from 'react';
+import { cloneElement, createElement, forwardRef, isValidElement, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -11,7 +11,6 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  Zoom,
   Container,
   IconButton,
   Skeleton,
@@ -43,7 +42,9 @@ import { vibrate } from './vibrate.ts';
 import WeatherWidget from './WeatherWidget.tsx';
 import WorldClocksDrawer from './WorldClocksDrawer.tsx';
 import { trpc } from './trpc.ts';
-import type { ZoomProps } from '@mui/material/Zoom';
+import type { FadeProps } from '@mui/material/Fade';
+import folderViewTransitionName from './folderViewTransitionName.ts';
+import withViewTransition from './withViewTransition.ts';
 import type { ApplicationConfiguration } from '@aminnairi/launcher-server/config';
 
 
@@ -93,21 +94,62 @@ const ApplicationTile = ({ application }: { application: ApplicationConfiguratio
 };
 
 
-type ZoomTransitionProps = ZoomProps & { children?: React.ReactNode };
+type InstantTransitionProps = FadeProps & { children?: React.ReactNode };
 
-/** Zoom in/out transition used when a folder opens/closes (origin at center). */
-const ZoomTransition = forwardRef<HTMLDivElement, ZoomTransitionProps>(function ZoomTransition(
+/**
+ * No-op stand-in for the dialog's zoom transition: reports enter/exit as
+ * immediately complete so MUI unmounts the dialog promptly, leaving the
+ * tile↔dialog morph entirely to the View Transition API (an animated MUI
+ * transition would fight the snapshots the browser captures).
+ */
+const InstantTransition = forwardRef<HTMLDivElement, InstantTransitionProps>(function InstantTransition(
   props,
   ref,
 ) {
-  return (
-    <Zoom
-      {...props}
-      ref={ref}
-      timeout={{ enter: 260, exit: 200 }}
-      style={{ transformOrigin: 'center' }}
-    />
-  );
+  const {
+    children,
+    in: inProp,
+    onEnter,
+    onEntering,
+    onEntered,
+    onExit,
+    onExiting,
+    onExited,
+    appear: _appear,
+    timeout: _timeout,
+    easing: _easing,
+    addEndListener: _addEndListener,
+    style,
+    ...rest
+  } = props;
+  const nodeRef = useRef<HTMLDivElement | null>(null);
+  const enteredRef = useRef(false);
+  const setRef = (node: HTMLDivElement | null): void => {
+    nodeRef.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref !== null) ref.current = node;
+  };
+  useEffect(() => {
+    const node = nodeRef.current;
+    if (node === null) return;
+    if (inProp === true && !enteredRef.current) {
+      enteredRef.current = true;
+      onEnter?.(node, true);
+      onEntering?.(node, true);
+      onEntered?.(node, true);
+    } else if (inProp !== true && enteredRef.current) {
+      enteredRef.current = false;
+      onExit?.(node);
+      onExiting?.(node);
+      onExited?.(node);
+    }
+  }, [inProp, onEnter, onEntering, onEntered, onExit, onExiting, onExited]);
+  if (!isValidElement(children)) return null;
+  return cloneElement(children, {
+    ...rest,
+    style: { ...style, ...(children as React.ReactElement<{ style?: React.CSSProperties }>).props.style },
+    ref: setRef,
+  } as Partial<unknown> & { style?: React.CSSProperties });
 });
 
 /** Built-in System apps, always present and searchable. */
@@ -160,9 +202,19 @@ const SYSTEM_ENTRY: UnifiedFolder = {
 const FolderTile = ({
   folder,
   onOpen,
+  viewTransitionName,
+  hidden = false,
 }: {
   folder: UnifiedFolder;
   onOpen: (folder: UnifiedFolder) => void;
+  /** Shared-element name for the open morph; 'none' while this folder's
+   *  dialog is open (the dialog paper owns the name in that snapshot). */
+  viewTransitionName?: string;
+  /** True while this folder's dialog is open: the tile itself is hidden so
+   *  it doesn't ghost through the backdrop blur next to the dialog that
+   *  morphs from it. Visibility flips in the same commit that starts the
+   *  close transition, so the reverse morph lands on the restored tile. */
+  hidden?: boolean;
 }) => (
   <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
     <ButtonBase
@@ -177,6 +229,8 @@ const FolderTile = ({
         color: 'primary.main',
         border: `1px solid ${theme.palette.divider}`,
         boxShadow: theme.shadows[2],
+        visibility: hidden ? 'hidden' : 'visible',
+        viewTransitionName: viewTransitionName ?? 'none',
         transition: 'transform 120ms ease, box-shadow 120ms ease',
         '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
       })}
@@ -285,10 +339,22 @@ const FolderDialog = ({
   <Dialog
     open={folder !== null}
     onClose={onClose}
-    slots={{ transition: ZoomTransition }}
+    slots={{ transition: InstantTransition }}
     slotProps={{
       backdrop: { sx: { backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } },
-      paper: { sx: { borderRadius: 4, minWidth: { xs: '85vw', sm: 420 } } },
+      paper: {
+        sx: {
+          borderRadius: 4,
+          minWidth: { xs: '85vw', sm: 420 },
+          // Same name as the clicked tile so opening morphs tile → dialog.
+          // Dropped as soon as closing starts (folder === null) so the tile
+          // owns the name again in the "after" snapshot for the reverse morph.
+          viewTransitionName:
+            folder !== null && displayedFolder !== null
+              ? folderViewTransitionName(displayedFolder.name)
+              : 'none',
+        },
+      },
     }}
     aria-labelledby="folder-dialog-title"
   >
@@ -320,8 +386,11 @@ const FolderDialog = ({
                     sx: { fontSize: { xs: 36, sm: 48 } },
                   })}
                   onClick={() => {
-                    onClose();
-                    onOpenBuiltin?.(application.id);
+                    // runBuiltin closes the folder itself, inside its own
+                    // single view transition; closing here too would start
+                    // a second, competing transition in the same click.
+                    if (onOpenBuiltin !== undefined) onOpenBuiltin(application.id);
+                    else onClose();
                   }}
                 />
               ) : (
@@ -384,7 +453,22 @@ function App() {
     setSearchTerm('');
   };
 
-  /** Close every drawer/dialog so at most one is ever open at a time. */
+  const openFolderWithTransition = (folder: UnifiedFolder): void => {
+    withViewTransition(() => setOpenFolder(folder));
+  };
+
+  const closeFolderWithTransition = (): void => {
+    withViewTransition(() => setOpenFolder(null));
+  };
+
+  /**
+   * Close every drawer/dialog so at most one is ever open at a time.
+   * Plain sets only — callers wrap the whole user action (close-all plus
+   * whatever opens next) in ONE withViewTransition, because the transition
+   * callback runs deferred: an update made outside it (e.g. opening a
+   * drawer right after) would flush first and then be overwritten when
+   * the deferred callback sets everything closed.
+   */
   const closeAllDrawers = (): void => {
     setSettingsOpen(false);
     setWeatherOpen(false);
@@ -406,28 +490,38 @@ function App() {
         const key = event.key.toLowerCase();
         if (event.key === '/') {
           event.preventDefault();
-          closeAllDrawers();
-          setSearchOpen(true);
+          withViewTransition(() => {
+            closeAllDrawers();
+            setSearchOpen(true);
+          });
           return;
         }
         // Toggle the target drawer, closing any other open drawer first
         // (e.g. opening Weather while Settings is open closes Settings).
         if (key === 'w') {
           const wasOpen = weatherOpen;
-          closeAllDrawers();
-          if (!wasOpen) setWeatherOpen(true);
+          withViewTransition(() => {
+            closeAllDrawers();
+            if (!wasOpen) setWeatherOpen(true);
+          });
         } else if (key === 'd' || key === 'c') {
           const wasOpen = calendarOpen;
-          closeAllDrawers();
-          if (!wasOpen) setCalendarOpen(true);
+          withViewTransition(() => {
+            closeAllDrawers();
+            if (!wasOpen) setCalendarOpen(true);
+          });
         } else if (key === 'h') {
           const wasOpen = clocksOpen;
-          closeAllDrawers();
-          if (!wasOpen) setClocksOpen(true);
+          withViewTransition(() => {
+            closeAllDrawers();
+            if (!wasOpen) setClocksOpen(true);
+          });
         } else if (key === 's') {
           const wasOpen = settingsOpen;
-          closeAllDrawers();
-          if (!wasOpen) setSettingsOpen(true);
+          withViewTransition(() => {
+            closeAllDrawers();
+            if (!wasOpen) setSettingsOpen(true);
+          });
         }
       }
       if (event.key === 'Escape' && searchOpen) {
@@ -466,22 +560,26 @@ function App() {
   /** Opening a built-in app always closes every drawer/dialog and the
    *  search first (normalized behavior, from folder dialog or Enter). */
   const runBuiltin = (id: BuiltinAppId): void => {
-    closeAllDrawers();
-    closeSearch();
-    switch (id) {
-      case 'settings':
-        setSettingsOpen(true);
-        break;
-      case 'weather':
-        setWeatherOpen(true);
-        break;
-      case 'calendar':
-        setCalendarOpen(true);
-        break;
-      case 'clocks':
-        setClocksOpen(true);
-        break;
-    }
+    // One transition for the whole handoff (folder closes, drawer opens);
+    // every update inside the callback — see closeAllDrawers.
+    withViewTransition(() => {
+      closeAllDrawers();
+      closeSearch();
+      switch (id) {
+        case 'settings':
+          setSettingsOpen(true);
+          break;
+        case 'weather':
+          setWeatherOpen(true);
+          break;
+        case 'calendar':
+          setCalendarOpen(true);
+          break;
+        case 'clocks':
+          setClocksOpen(true);
+          break;
+      }
+    });
   };
 
   const openSearchEngine = (): void => {
@@ -501,7 +599,7 @@ function App() {
     for (const entry of filterEntries(entriesWithSystem, searchTerm)) {
       if (entry.type === 'folder') {
         if (matchesTerm(searchTerm, entry.name)) {
-          actions.push(() => setOpenFolder(entry));
+          actions.push(() => openFolderWithTransition(entry));
         } else {
           for (const child of entry.applications) {
             actions.push(
@@ -682,7 +780,7 @@ function App() {
                 }}
               >
                 <Tooltip title="Search ( / )" placement="bottom" arrow>
-                  <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); closeAllDrawers(); setSearchOpen(true); }}>
+                  <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); withViewTransition(() => { closeAllDrawers(); setSearchOpen(true); }); }}>
                     <Search />
                   </IconButton>
                 </Tooltip>
@@ -785,7 +883,13 @@ function App() {
                 <FolderTile
                   key={`folder-${entry.name}`}
                   folder={entry}
-                  onOpen={setOpenFolder}
+                  onOpen={openFolderWithTransition}
+                  viewTransitionName={
+                    openFolder?.name === entry.name
+                      ? 'none'
+                      : folderViewTransitionName(entry.name)
+                  }
+                  hidden={openFolder?.name === entry.name}
                 />
               ) : (
                 <ApplicationTile
@@ -800,7 +904,7 @@ function App() {
       </Box>
       <FolderDialog
         folder={openFolder}
-        onClose={() => setOpenFolder(null)}
+        onClose={closeFolderWithTransition}
         onOpenBuiltin={runBuiltin}
       />
       <CalendarDrawer open={calendarOpen} onClose={() => setCalendarOpen(false)} />
