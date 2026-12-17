@@ -386,6 +386,15 @@ function App() {
     setSearchTerm('');
   };
 
+  /** Close every drawer/dialog so at most one is ever open at a time. */
+  const closeAllDrawers = (): void => {
+    setSettingsOpen(false);
+    setWeatherOpen(false);
+    setCalendarOpen(false);
+    setClocksOpen(false);
+    setOpenFolder(null);
+  };
+
   // Pressing "/" (outside any text field) turns the app bar into a search bar.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -402,9 +411,25 @@ function App() {
           setSearchOpen(true);
           return;
         }
-        if (key === 'w') setWeatherOpen((previous) => !previous);
-        else if (key === 'd' || key === 'c') setCalendarOpen((previous) => !previous);
-        else if (key === 'h') setClocksOpen((previous) => !previous);
+        // Toggle the target drawer, closing any other open drawer first
+        // (e.g. opening Weather while Settings is open closes Settings).
+        if (key === 'w') {
+          const wasOpen = weatherOpen;
+          closeAllDrawers();
+          if (!wasOpen) setWeatherOpen(true);
+        } else if (key === 'd' || key === 'c') {
+          const wasOpen = calendarOpen;
+          closeAllDrawers();
+          if (!wasOpen) setCalendarOpen(true);
+        } else if (key === 'h') {
+          const wasOpen = clocksOpen;
+          closeAllDrawers();
+          if (!wasOpen) setClocksOpen(true);
+        } else if (key === 's') {
+          const wasOpen = settingsOpen;
+          closeAllDrawers();
+          if (!wasOpen) setSettingsOpen(true);
+        }
       }
       if (event.key === 'Escape' && searchOpen) {
         closeSearch();
@@ -412,7 +437,7 @@ function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen]);
+  }, [searchOpen, weatherOpen, calendarOpen, clocksOpen, settingsOpen]);
 
   const configuration = useQuery({
     queryKey: ['configuration'],
