@@ -104,16 +104,15 @@ docker compose -f compose.build.yaml down
 ### Running the published image (`compose.yaml`)
 
 `compose.yaml` is the end-user file: it pulls
-**`ghcr.io/aminnairi/launcher:0.1.0`** (not yet published — until it is,
-use `compose.build.yaml` or tag your local build accordingly), publishes
+**`ghcr.io/aminnairi/launcher:latest`**, publishes
 port 8000, and bind-mounts `./apps/server/config.json` read-only over the
 baked-in default. Update with `docker compose pull && docker compose up -d`.
 
 To publish a release image:
 
 ```bash
-docker build --target production -t ghcr.io/aminnairi/launcher:0.1.0 .
-docker push ghcr.io/aminnairi/launcher:0.1.0
+docker build --target production -t ghcr.io/aminnairi/launcher:latest .
+docker push ghcr.io/aminnairi/launcher:latest
 ```
 
 ## Configuration schema (reference)
