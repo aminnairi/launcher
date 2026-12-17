@@ -366,6 +366,9 @@ const FolderTile = ({
   hidden?: boolean;
 }) => (
   <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
+    <Typography variant="body2" align="center" noWrap title={folder.name} sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
+      {folder.name}
+    </Typography>
     <ButtonBase
       onClick={() => { vibrate(); onOpen(folder); }}
       aria-label={`Open folder ${folder.name} (${folder.applications.length} applications)`}
@@ -409,11 +412,10 @@ const FolderTile = ({
               },
             })
           ) : (
-            <Box
+            <AppIconImage
               key={`${application.name}-${application.url}`}
-              component="img"
               src={application.icon}
-              alt=""
+              altName={application.name}
               sx={{
                 width: '100%',
                 height: '100%',
@@ -427,11 +429,42 @@ const FolderTile = ({
             />
           ),
         )}
+        {/* A single visual add placeholder as the first empty preview
+            slot (config folders with fewer than 4 apps): it is NOT
+            clickable while closed — adding happens inside the folder. */}
+        {folder.builtin !== true && folder.applications.length < 4 && (
+          <Box
+            aria-hidden="true"
+            title={`Add app to folder ${folder.name}`}
+            sx={(theme) => ({
+              width: '100%',
+              height: '100%',
+              aspectRatio: '1',
+              borderRadius: '30%',
+              bgcolor: 'action.hover',
+              border: `2px dashed ${theme.palette.divider}`,
+              boxSizing: 'border-box',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'primary.main',
+            })}
+          >
+            <Add sx={{ fontSize: 16 }} />
+          </Box>
+        )}
       </Box>
     </ButtonBase>
-    <Typography variant="body2" align="center" noWrap title={folder.name} sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
-      {folder.name}
-    </Typography>
+    {(onEdit !== undefined || onDelete !== undefined) && (
+      <Stack direction="row" spacing={1}>
+        {onEdit !== undefined && (
+          <TileEditButton label={`Edit folder ${folder.name}`} onEdit={onEdit} />
+        )}
+        {onDelete !== undefined && (
+          <TileDeleteButton label={`Delete folder ${folder.name}`} onDelete={onDelete} />
+        )}
+      </Stack>
+    )}
   </Stack>
 );
 
@@ -469,9 +502,33 @@ const BuiltInTile = ({
     >
       {icon}
     </ButtonBase>
-    <Typography variant="body2" align="center" noWrap title={label} sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
-      {label}
+    </Tooltip>
+  </Stack>
+);
+
+/** App-shaped tile shown in an empty folder to add its first app. */
+const AddAppTile = ({ onClick }: { onClick: () => void }) => (
+  <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
+    <Typography variant="body2" align="center" noWrap title="Add app" sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
+      Add app
     </Typography>
+    <ButtonBase
+      onClick={() => { vibrate(); onClick(); }}
+      aria-label="Add app to this folder"
+      sx={(theme) => ({
+        width: '100%',
+        aspectRatio: '1',
+        borderRadius: '28%',
+        bgcolor: 'background.paper',
+        color: 'primary.main',
+        border: `2px dashed ${theme.palette.divider}`,
+        boxShadow: theme.shadows[2],
+        transition: 'transform 120ms ease, box-shadow 120ms ease',
+        '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
+      })}
+    >
+      <Add sx={{ fontSize: { xs: 36, sm: 48 } }} />
+    </ButtonBase>
   </Stack>
 );
 
@@ -527,13 +584,10 @@ const FolderDialog = ({
   >
     {displayedFolder !== null && (
       <>
-        <DialogTitle id="folder-dialog-title" sx={{ display: 'flex', alignItems: 'center', pr: 1 }}>
-          <Typography variant="h6" component="span" sx={{ flexGrow: 1 }}>
+        <DialogTitle id="folder-dialog-title" sx={{ display: 'flex', alignItems: 'center' }}>
+          <Typography variant="h6" component="span" sx={{ flexGrow: 1, textAlign: 'center' }}>
             {displayedFolder.name}
           </Typography>
-          <IconButton onClick={onClose} aria-label="Close folder">
-            <Close />
-          </IconButton>
         </DialogTitle>
         <DialogContent>
           <Box
