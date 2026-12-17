@@ -34,6 +34,18 @@
       {
         "name": "Tunisia",
         "timeZone": "Africa/Tunis"
+      },
+      {
+        "name": "USA",
+        "timeZone": "America/New_York"
+      },
+      {
+        "name": "China",
+        "timeZone": "Asia/Shanghai"
+      },
+      {
+        "name": "Korea",
+        "timeZone": "Asia/Seoul"
       }
     ],
     "auth": {

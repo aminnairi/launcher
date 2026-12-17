@@ -1,6 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Divider, Drawer, IconButton, Stack, Typography } from '@mui/material';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Drawer,
+  IconButton,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import Add from '@mui/icons-material/Add';
 import Close from '@mui/icons-material/Close';
+import Delete from '@mui/icons-material/Delete';
+import Schedule from '@mui/icons-material/Schedule';
+import { trpc } from './trpc.ts';
 import { vibrate } from './vibrate.ts';
 import { useRemountOnOpen } from './useRemountOnOpen.ts';
 
@@ -9,7 +28,15 @@ export interface WorldClock {
   timeZone: string;
 }
 
-const WorldClockRow = ({ entry, now }: { entry: WorldClock; now: Date }) => {
+const WorldClockRow = ({
+  entry,
+  now,
+  onRemove,
+}: {
+  entry: WorldClock;
+  now: Date;
+  onRemove: () => void;
+}) => {
   const locale = typeof navigator !== 'undefined' ? navigator.language : undefined;
   const time = now.toLocaleTimeString(locale, {
     timeZone: entry.timeZone,
@@ -38,14 +65,54 @@ const WorldClockRow = ({ entry, now }: { entry: WorldClock; now: Date }) => {
       >
         {time}
       </Typography>
+      <Tooltip title={`Delete clock ${entry.name}`} placement="top" arrow>
+        <IconButton
+          size="small"
+          color="error"
+          aria-label={`Delete clock ${entry.name}`}
+          onClick={() => { vibrate(); onRemove(); }}
+        >
+          <Delete fontSize="small" />
+        </IconButton>
+      </Tooltip>
     </Stack>
   );
 };
 
+/** Seconds since midnight in `timeZone` at `now` — the sortable
+ *  "effective time" of a clock. Invalid zones sort as midnight. */
+const effectiveSeconds = (now: Date, timeZone: string): number => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const get = (type: string): number => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    return get('hour') * 3600 + get('minute') * 60 + get('second');
+  } catch {
+    return 0;
+  }
+};
+
+/** True when `timeZone` is a valid IANA name (mirrors the server check). */
+const isValidTimeZone = (timeZone: string): boolean => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Left drawer listing world clocks, opened by clicking the hours.
- * Clocks come exclusively from the server settings (`settings.clocks`
- * in config.json) — they cannot be added or removed from the UI.
+ * Clocks are managed here: the Add button appends a clock and each row's
+ * delete icon removes one (with confirmation), both via dedicated
+ * server routes (`settings.addClock` / `settings.removeClock`) that
+ * persist to `settings.clocks` in config.json.
  */
 const WorldClocksDrawer = ({
   open,
@@ -57,7 +124,14 @@ const WorldClocksDrawer = ({
   clocks: ReadonlyArray<WorldClock>;
 }) => {
   const mountKey = useRemountOnOpen(open);
+  const queryClient = useQueryClient();
   const [now, setNow] = useState(() => new Date());
+  const [addOpen, setAddOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [timeZone, setTimeZone] = useState('Europe/Paris');
+  const [addError, setAddError] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -65,46 +139,183 @@ const WorldClocksDrawer = ({
     return () => window.clearInterval(timer);
   }, [open]);
 
-  return (
-    <Drawer
-      anchor="left"
-      open={open}
-      onClose={onClose}
-      slotProps={{
-        backdrop: {
-          sx: { backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' },
-        },
-        paper: { sx: { width: { xs: '85vw', sm: 340 }, bgcolor: 'background.paper' } },
-      }}
-      aria-label="World clocks"
-    >
-      <Stack key={mountKey} sx={{ p: 2, height: '100%' }} spacing={2}>
-        <Stack direction="row" sx={{ alignItems: 'center' }}>
-          <Typography variant="h6" component="h2" sx={{ flexGrow: 1, fontFamily: '"JetBrains Mono", monospace' }}>
-            World clocks
-          </Typography>
-          <IconButton onClick={() => { vibrate(); onClose(); }} aria-label="Close world clocks">
-            <Close />
-          </IconButton>
-        </Stack>
+  const applyResult = async (
+    result: { ok: true; config: Awaited<ReturnType<typeof trpc.configuration.query>> } | { ok: false; detail: string },
+    onOk: () => void,
+    onError: (detail: string) => void,
+  ): Promise<void> => {
+    if (!result.ok) {
+      onError(result.detail);
+      return;
+    }
+    queryClient.setQueryData(['configuration'], result.config);
+    await queryClient.invalidateQueries({ queryKey: ['configuration'] });
+    onOk();
+  };
 
-        <Stack divider={<Divider />} sx={{ flexGrow: 1, overflowY: 'auto' }}>
-          {clocks.map((entry, index) => (
-            <WorldClockRow
-              key={`${entry.name}-${entry.timeZone}-${index}`}
-              entry={entry}
-              now={now}
-            />
-          ))}
-          {clocks.length === 0 && (
-            <Typography color="text.secondary" sx={{ py: 2 }}>
-              No clocks configured. Add some under{' '}
-              <code>settings.clocks</code> in <code>apps/server/config.json</code>.
-            </Typography>
+  const addClock = useMutation({
+    mutationFn: (clock: WorldClock) => trpc.settings.addClock.mutate(clock),
+  });
+  const removeClock = useMutation({
+    mutationFn: (index: number) => trpc.settings.removeClock.mutate({ index }),
+  });
+
+  const openAdd = (): void => {
+    setName('');
+    setTimeZone('Europe/Paris');
+    setAddError(null);
+    setAddOpen(true);
+  };
+
+  const submitAdd = (): void => {
+    const trimmedName = name.trim();
+    const trimmedZone = timeZone.trim();
+    if (trimmedName === '') {
+      setAddError('A name is required.');
+      return;
+    }
+    if (!isValidTimeZone(trimmedZone)) {
+      setAddError(`"${trimmedZone}" is not a valid IANA timezone (e.g. Europe/Paris, America/New_York, Asia/Tokyo).`);
+      return;
+    }
+    void addClock.mutateAsync({ name: trimmedName, timeZone: trimmedZone }).then(
+      (result) => applyResult(result, () => setAddOpen(false), setAddError),
+      (error: unknown) => setAddError(error instanceof Error ? error.message : 'Could not add the clock.'),
+    );
+  };
+
+  // Display order: by effective (local) time, then name, then timezone.
+  // The original config index travels along for removal.
+  const sortedClocks = clocks
+    .map((entry, index) => ({ entry, index, effective: effectiveSeconds(now, entry.timeZone) }))
+    .sort((a, b) =>
+      a.effective - b.effective ||
+      a.entry.name.localeCompare(b.entry.name) ||
+      a.entry.timeZone.localeCompare(b.entry.timeZone),
+    );
+
+  const confirmRemove = (): void => {
+    const index = pendingRemove;
+    setPendingRemove(null);
+    if (index === null) return;
+    void removeClock.mutateAsync(index).then(
+      (result) => applyResult(result, () => undefined, (detail) => setRemoveError(detail)),
+      (error: unknown) => setRemoveError(error instanceof Error ? error.message : 'Could not remove the clock.'),
+    );
+  };
+
+  return (
+    <>
+      <Drawer
+        anchor="left"
+        open={open}
+        onClose={onClose}
+        slotProps={{
+          backdrop: {
+            sx: { backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' },
+          },
+          paper: { sx: { width: { xs: '85vw', sm: 340 }, bgcolor: 'background.paper' } },
+        }}
+        aria-label="World clocks"
+      >
+        <Stack key={mountKey} sx={{ p: 2, height: '100%' }} spacing={2}>
+          {/* Add-clock errors surface only inside the add dialog;
+              removal failures get their own drawer-level alert. */}
+          {removeError !== null && (
+            <Alert severity="error" onClose={() => setRemoveError(null)} sx={{ whiteSpace: 'pre-wrap' }}>
+              {removeError}
+            </Alert>
           )}
+          <Stack divider={<Divider />} sx={{ flexGrow: 1, overflowY: 'auto' }}>
+            {sortedClocks.map(({ entry, index }) => (
+              <WorldClockRow
+                key={`${entry.name}-${entry.timeZone}-${index}`}
+                entry={entry}
+                now={now}
+                onRemove={() => setPendingRemove(index)}
+              />
+            ))}
+            {clocks.length === 0 && (
+              <Typography color="text.secondary" sx={{ py: 2 }}>
+                No clocks configured. Add some under{' '}
+                <code>settings.clocks</code> in <code>apps/server/config.json</code>, or use the button below.
+              </Typography>
+            )}
+          </Stack>
+          <Button
+            variant="outlined"
+            startIcon={<Add />}
+            onClick={() => { vibrate(); openAdd(); }}
+            sx={{ alignSelf: 'stretch' }}
+          >
+            Add clock
+          </Button>
         </Stack>
-      </Stack>
-    </Drawer>
+      </Drawer>
+
+      <Dialog open={addOpen} onClose={() => setAddOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Schedule /> Add clock
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {addError !== null && (
+              <Alert severity="error" sx={{ whiteSpace: 'pre-wrap' }}>{addError}</Alert>
+            )}
+            <TextField
+              label="Name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoFocus
+              fullWidth
+              size="small"
+              required
+              onKeyDown={(event) => { if (event.key === 'Enter') submitAdd(); }}
+            />
+            <TextField
+              label="Timezone (IANA)"
+              value={timeZone}
+              onChange={(event) => setTimeZone(event.target.value)}
+              fullWidth
+              size="small"
+              required
+              helperText="e.g. Europe/Paris, America/New_York, Asia/Shanghai, Africa/Tunis"
+              onKeyDown={(event) => { if (event.key === 'Enter') submitAdd(); }}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button startIcon={<Close />} onClick={() => { vibrate(); setAddOpen(false); }} disabled={addClock.isPending}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<Add />}
+            onClick={() => { vibrate(); submitAdd(); }}
+            disabled={addClock.isPending}
+          >
+            {addClock.isPending ? 'Adding…' : 'Add clock'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={pendingRemove !== null} onClose={() => setPendingRemove(null)}>
+        <DialogTitle>
+          Delete clock {pendingRemove !== null ? clocks[pendingRemove]?.name : ''}
+        </DialogTitle>
+        <DialogContent>
+          <Typography>
+            Remove the clock {pendingRemove !== null ? `"${clocks[pendingRemove]?.name}"` : ''} from the world clocks?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button startIcon={<Close />} onClick={() => setPendingRemove(null)}>Cancel</Button>
+          <Button color="error" variant="contained" startIcon={<Delete />} onClick={confirmRemove}>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 };
 
