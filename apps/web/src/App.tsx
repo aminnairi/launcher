@@ -27,12 +27,14 @@ import WavingHand from '@mui/icons-material/WavingHand';
 import Search from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
 import CalendarMonth from '@mui/icons-material/CalendarMonth';
+import Calculate from '@mui/icons-material/Calculate';
 import Schedule from '@mui/icons-material/Schedule';
 import WbSunny from '@mui/icons-material/WbSunny';
 import Background from './Background.tsx';
 import AuthButton, { LocalLoginForm } from './AuthButton.tsx';
 import BatteryStatus from './BatteryStatus.tsx';
 import CalendarDrawer from './CalendarDrawer.tsx';
+import CalculatorDrawer from './CalculatorDrawer.tsx';
 import { CurrentDate, CurrentTime } from './Clock.tsx';
 import PwaUpdateDialog from './PwaUpdateDialog.tsx';
 import ThemeModeSwitch from './ThemeModeSwitch.tsx';
@@ -157,6 +159,7 @@ const BUILTIN_APPS = [
   { id: 'settings', label: 'Settings', keywords: 'settings system config preferences', Icon: SettingsIcon },
   { id: 'weather', label: 'Weather', keywords: 'weather forecast rain wind temperature meteo', Icon: WbSunny },
   { id: 'calendar', label: 'Calendar', keywords: 'calendar date month day', Icon: CalendarMonth },
+  { id: 'calculator', label: 'Calculator', keywords: 'calculator calculate arithmetic math addition subtraction multiplication division', Icon: Calculate },
   { id: 'clocks', label: 'Clocks', keywords: 'clocks clock time timezone hours', Icon: Schedule },
 ] as const;
 
@@ -439,14 +442,58 @@ const filterEntries = (
   return visible;
 };
 
+/** Drawers addressable (and deep-linkable) via `?drawer=<id>` in the URL.
+ *  This is what the manifest `shortcuts` target, e.g. `/?drawer=calculator`. */
+type DrawerId = 'weather' | 'calendar' | 'clocks' | 'calculator';
+
+const DRAWER_PARAM = 'drawer';
+
+const drawerFromSearch = (search: string): DrawerId | null => {
+  const value = new URLSearchParams(search).get(DRAWER_PARAM);
+  return value === 'weather' || value === 'calendar' || value === 'clocks' || value === 'calculator'
+    ? value
+    : null;
+};
+
+/** The drawer requested by the URL at first load (manifest shortcut,
+ *  bookmark, or shared link); evaluated once, before first render. */
+const initialDrawer: DrawerId | null = drawerFromSearch(window.location.search);
+
+/** Minimal shape of the Launch Queue API (`launch_handler` in the
+ *  manifest): when the installed app is re-launched while already open,
+ *  the target URL is delivered here instead of reloading the page. */
+interface LaunchQueueLike {
+  setConsumer: (consumer: (params: { targetURL?: string }) => void) => void;
+}
+
 function App() {
   const [openFolder, setOpenFolder] = useState<UnifiedFolder | null>(null);
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [clocksOpen, setClocksOpen] = useState(false);
-  const [weatherOpen, setWeatherOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(initialDrawer === 'calendar');
+  const [calculatorOpen, setCalculatorOpen] = useState(initialDrawer === 'calculator');
+  const [clocksOpen, setClocksOpen] = useState(initialDrawer === 'clocks');
+  const [weatherOpen, setWeatherOpen] = useState(initialDrawer === 'weather');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // `autoFocus` alone is not enough when search opens over an open folder
+  // (or drawer): the field mounts and focuses during the same commit that
+  // closes the modal, whose focus restore then steals focus back to the
+  // folder tile. Re-focus after that unmount has settled.
+  useEffect(() => {
+    if (!searchOpen) return;
+    let innerFrame = 0;
+    const outerFrame = requestAnimationFrame(() => {
+      innerFrame = requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outerFrame);
+      cancelAnimationFrame(innerFrame);
+    };
+  }, [searchOpen]);
 
   const closeSearch = (): void => {
     setSearchOpen(false);
@@ -473,9 +520,68 @@ function App() {
     setSettingsOpen(false);
     setWeatherOpen(false);
     setCalendarOpen(false);
+    setCalculatorOpen(false);
     setClocksOpen(false);
     setOpenFolder(null);
   };
+
+  /** Open exactly the URL-requested drawer (or none), closing the rest —
+   *  used for launch-queue deliveries and back/forward navigation. */
+  const applyDrawer = (drawer: DrawerId | null): void => {
+    withViewTransition(() => {
+      closeAllDrawers();
+      switch (drawer) {
+        case 'weather': setWeatherOpen(true); break;
+        case 'calendar': setCalendarOpen(true); break;
+        case 'clocks': setClocksOpen(true); break;
+        case 'calculator': setCalculatorOpen(true); break;
+        case null: break;
+      }
+    });
+  };
+
+  // Keep `?drawer=<id>` in the URL in sync with the open drawer (and
+  // remove it when none is open), so the state is linkable/shareable and
+  // manifest shortcuts (`/?drawer=calculator`, …) land on the right
+  // drawer. `replaceState` — no history spam per keypress/click.
+  useEffect(() => {
+    const openDrawer: DrawerId | null = weatherOpen
+      ? 'weather'
+      : calendarOpen
+        ? 'calendar'
+        : clocksOpen
+          ? 'clocks'
+          : calculatorOpen
+            ? 'calculator'
+            : null;
+    const url = new URL(window.location.href);
+    if (openDrawer !== null) url.searchParams.set(DRAWER_PARAM, openDrawer);
+    else url.searchParams.delete(DRAWER_PARAM);
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) window.history.replaceState(window.history.state, '', next);
+  }, [weatherOpen, calendarOpen, clocksOpen, calculatorOpen]);
+
+  // A manifest shortcut clicked while the installed app is already open
+  // arrives via the Launch Queue (our `launch_handler: focus-existing`)
+  // rather than a page load; back/forward navigation likewise re-reads
+  // the URL.
+  useEffect(() => {
+    const launchQueue: LaunchQueueLike | undefined = 'launchQueue' in window
+      ? (window as Window & { launchQueue?: LaunchQueueLike }).launchQueue
+      : undefined;
+    launchQueue?.setConsumer((params) => {
+      if (params.targetURL === undefined) return;
+      applyDrawer(drawerFromSearch(new URL(params.targetURL).search));
+    });
+    const onPopState = (): void => {
+      applyDrawer(drawerFromSearch(window.location.search));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+    // Setters and closeAllDrawers only use stable state setters; register once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Pressing "/" (outside any text field) turns the app bar into a search bar.
   useEffect(() => {
@@ -504,11 +610,17 @@ function App() {
             closeAllDrawers();
             if (!wasOpen) setWeatherOpen(true);
           });
-        } else if (key === 'd' || key === 'c') {
+        } else if (key === 'd') {
           const wasOpen = calendarOpen;
           withViewTransition(() => {
             closeAllDrawers();
             if (!wasOpen) setCalendarOpen(true);
+          });
+        } else if (key === 'c') {
+          const wasOpen = calculatorOpen;
+          withViewTransition(() => {
+            closeAllDrawers();
+            if (!wasOpen) setCalculatorOpen(true);
           });
         } else if (key === 'h') {
           const wasOpen = clocksOpen;
@@ -530,7 +642,7 @@ function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, weatherOpen, calendarOpen, clocksOpen, settingsOpen]);
+  }, [searchOpen, weatherOpen, calendarOpen, calculatorOpen, clocksOpen, settingsOpen]);
 
   const configuration = useQuery({
     queryKey: ['configuration'],
@@ -574,6 +686,9 @@ function App() {
           break;
         case 'calendar':
           setCalendarOpen(true);
+          break;
+        case 'calculator':
+          setCalculatorOpen(true);
           break;
         case 'clocks':
           setClocksOpen(true);
@@ -723,6 +838,7 @@ function App() {
             <TextField
               fullWidth
               autoFocus
+              inputRef={searchInputRef}
               variant="standard"
               placeholder="Search apps…"
               value={searchTerm}
@@ -908,6 +1024,7 @@ function App() {
         onOpenBuiltin={runBuiltin}
       />
       <CalendarDrawer open={calendarOpen} onClose={() => setCalendarOpen(false)} />
+      <CalculatorDrawer open={calculatorOpen} onClose={() => setCalculatorOpen(false)} />
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <WorldClocksDrawer
         open={clocksOpen}
