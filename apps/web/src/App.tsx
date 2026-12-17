@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState } from 'react';
+import { createElement, forwardRef, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -44,7 +44,7 @@ import WeatherWidget from './WeatherWidget.tsx';
 import WorldClocksDrawer from './WorldClocksDrawer.tsx';
 import { trpc } from './trpc.ts';
 import type { ZoomProps } from '@mui/material/Zoom';
-import type { ApplicationConfiguration, EntryConfiguration, FolderConfiguration } from '@aminnairi/launcher-server/config';
+import type { ApplicationConfiguration } from '@aminnairi/launcher-server/config';
 
 
 const ApplicationTile = ({ application }: { application: ApplicationConfiguration }) => {
@@ -110,12 +110,59 @@ const ZoomTransition = forwardRef<HTMLDivElement, ZoomTransitionProps>(function 
   );
 });
 
+/** Built-in System apps, always present and searchable. */
+const BUILTIN_APPS = [
+  { id: 'settings', label: 'Settings', keywords: 'settings system config preferences', Icon: SettingsIcon },
+  { id: 'weather', label: 'Weather', keywords: 'weather forecast rain wind temperature meteo', Icon: WbSunny },
+  { id: 'calendar', label: 'Calendar', keywords: 'calendar date month day', Icon: CalendarMonth },
+  { id: 'clocks', label: 'Clocks', keywords: 'clocks clock time timezone hours', Icon: Schedule },
+] as const;
+
+type BuiltinAppId = (typeof BUILTIN_APPS)[number]['id'];
+
+/** A built-in app, modeled exactly like a config app (name + icon) plus its action id. */
+interface BuiltinApplication {
+  kind: 'builtin';
+  id: BuiltinAppId;
+  name: string;
+  keywords: string;
+  Icon: (typeof BUILTIN_APPS)[number]['Icon'];
+}
+
+type UnifiedApplication = ApplicationConfiguration | BuiltinApplication;
+
+interface UnifiedFolder {
+  type: 'folder';
+  name: string;
+  icon: string;
+  applications: ReadonlyArray<UnifiedApplication>;
+}
+
+type UnifiedEntry = ApplicationConfiguration | UnifiedFolder;
+
+const isBuiltinApplication = (application: UnifiedApplication): application is BuiltinApplication =>
+  'kind' in application && application.kind === 'builtin';
+
+/** The always-present System folder, shaped like any config folder. */
+const SYSTEM_ENTRY: UnifiedFolder = {
+  type: 'folder',
+  name: 'System',
+  icon: '',
+  applications: BUILTIN_APPS.map((builtin) => ({
+    kind: 'builtin' as const,
+    id: builtin.id,
+    name: builtin.label,
+    keywords: builtin.keywords,
+    Icon: builtin.Icon,
+  })),
+};
+
 const FolderTile = ({
   folder,
   onOpen,
 }: {
-  folder: FolderConfiguration;
-  onOpen: (folder: FolderConfiguration) => void;
+  folder: UnifiedFolder;
+  onOpen: (folder: UnifiedFolder) => void;
 }) => (
   <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
     <ButtonBase
@@ -144,9 +191,21 @@ const FolderTile = ({
           aspectRatio: '1',
         }}
       >
-        {Array.from({ length: 4 }, (_, index) => {
-          const application = folder.applications[index];
-          return application !== undefined ? (
+        {folder.applications.slice(0, 4).map((application) =>
+          isBuiltinApplication(application) ? (
+            createElement(application.Icon, {
+              key: application.id,
+              sx: {
+                width: '100%',
+                height: '100%',
+                aspectRatio: '1',
+                p: 0.75,
+                borderRadius: '30%',
+                bgcolor: 'action.hover',
+                boxSizing: 'border-box',
+              },
+            })
+          ) : (
             <Box
               key={`${application.name}-${application.url}`}
               component="img"
@@ -163,49 +222,12 @@ const FolderTile = ({
                 boxSizing: 'border-box',
               }}
             />
-          ) : (
-            // Placeholder keeps the 2×2 preview layout stable when a
-            // search filter leaves the folder with fewer than 4 apps.
-            <Box key={`empty-${index}`} sx={{ aspectRatio: '1' }} />
-          );
-        })}
+          ),
+        )}
       </Box>
     </ButtonBase>
     <Typography variant="body2" align="center" noWrap title={folder.name} sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
       {folder.name}
-    </Typography>
-  </Stack>
-);
-
-const SYSTEM_FOLDER: FolderConfiguration = {
-  type: 'folder',
-  name: 'System',
-  icon: '',
-  applications: [],
-};
-
-/** The always-present Settings app tile (inside the System folder). */
-const SettingsAppTile = ({ onClick }: { onClick: () => void }) => (
-  <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
-    <ButtonBase
-      onClick={() => { vibrate(); onClick(); }}
-      aria-label="Open settings"
-      sx={(theme) => ({
-        width: '100%',
-        aspectRatio: '1',
-        borderRadius: '28%',
-        bgcolor: 'background.paper',
-        color: 'primary.main',
-        border: `1px solid ${theme.palette.divider}`,
-        boxShadow: theme.shadows[2],
-        transition: 'transform 120ms ease, box-shadow 120ms ease',
-        '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
-      })}
-    >
-      <SettingsIcon sx={{ fontSize: { xs: 36, sm: 48 } }} />
-    </ButtonBase>
-    <Typography variant="body2" align="center" noWrap title="Settings" sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
-      Settings
     </Typography>
   </Stack>
 );
@@ -246,21 +268,15 @@ const BuiltInTile = ({
 const FolderDialog = ({
   folder,
   onClose,
-  onOpenSettings,
-  onOpenWeather,
-  onOpenCalendar,
-  onOpenClocks,
+  onOpenBuiltin,
 }: {
-  folder: FolderConfiguration | null;
+  folder: UnifiedFolder | null;
   onClose: () => void;
-  onOpenSettings?: () => void;
-  onOpenWeather?: () => void;
-  onOpenCalendar?: () => void;
-  onOpenClocks?: () => void;
+  onOpenBuiltin?: (id: BuiltinAppId) => void;
 }) => {
   // Keep rendering the last folder while the exit zoom-out runs, otherwise
   // the dialog would empty out as soon as `folder` becomes null.
-  const [lastFolder, setLastFolder] = useState<FolderConfiguration | null>(null);
+  const [lastFolder, setLastFolder] = useState<UnifiedFolder | null>(null);
   // Adjust state during render (React-endorsed pattern) to remember the last folder.
   if (folder !== null && folder !== lastFolder) setLastFolder(folder);
   const displayedFolder = folder ?? lastFolder;
@@ -295,44 +311,25 @@ const FolderDialog = ({
               py: 1,
             }}
           >
-            {displayedFolder.applications.map((application) => (
-              <ApplicationTile
-                key={`${application.name}-${application.url}`}
-                application={application}
-              />
-            ))}
-            {displayedFolder.name === 'System' && (
-              <>
-                {onOpenSettings !== undefined && (
-                  <SettingsAppTile
-                    onClick={() => {
-                      onClose();
-                      onOpenSettings();
-                    }}
-                  />
-                )}
-                {onOpenWeather !== undefined && (
-                  <BuiltInTile
-                    label="Weather"
-                    icon={<WbSunny sx={{ fontSize: { xs: 36, sm: 48 } }} />}
-                    onClick={() => { onClose(); onOpenWeather(); }}
-                  />
-                )}
-                {onOpenCalendar !== undefined && (
-                  <BuiltInTile
-                    label="Calendar"
-                    icon={<CalendarMonth sx={{ fontSize: { xs: 36, sm: 48 } }} />}
-                    onClick={() => { onClose(); onOpenCalendar(); }}
-                  />
-                )}
-                {onOpenClocks !== undefined && (
-                  <BuiltInTile
-                    label="Clocks"
-                    icon={<Schedule sx={{ fontSize: { xs: 36, sm: 48 } }} />}
-                    onClick={() => { onClose(); onOpenClocks(); }}
-                  />
-                )}
-              </>
+            {displayedFolder.applications.map((application) =>
+              isBuiltinApplication(application) ? (
+                <BuiltInTile
+                  key={application.id}
+                  label={application.name}
+                  icon={createElement(application.Icon, {
+                    sx: { fontSize: { xs: 36, sm: 48 } },
+                  })}
+                  onClick={() => {
+                    onClose();
+                    onOpenBuiltin?.(application.id);
+                  }}
+                />
+              ) : (
+                <ApplicationTile
+                  key={`${application.name}-${application.url}`}
+                  application={application}
+                />
+              ),
             )}
           </Box>
         </DialogContent>
@@ -348,24 +345,25 @@ const matchesTerm = (term: string, ...values: ReadonlyArray<string>): boolean =>
   return needle === '' || values.some((value) => value.toLowerCase().includes(needle));
 };
 
-/** Filter apps by name/url/icon; folders match by name or by any contained app. */
+/** Filter entries by name only (config and built-in apps alike);
+ * folders match by name or by any contained app (children compacted). */
 const filterEntries = (
-  entries: ReadonlyArray<EntryConfiguration>,
+  entries: ReadonlyArray<UnifiedEntry>,
   term: string,
-): ReadonlyArray<EntryConfiguration> => {
+): ReadonlyArray<UnifiedEntry> => {
   if (term.trim() === '') return entries;
-  const visible: Array<EntryConfiguration> = [];
+  const visible: Array<UnifiedEntry> = [];
   for (const entry of entries) {
     if (entry.type === 'folder') {
       if (matchesTerm(term, entry.name)) {
         visible.push(entry);
       } else {
         const applications = entry.applications.filter((application) =>
-          matchesTerm(term, application.name, application.url, application.icon),
+          matchesTerm(term, application.name),
         );
         if (applications.length > 0) visible.push({ ...entry, applications });
       }
-    } else if (matchesTerm(term, entry.name, entry.url, entry.icon)) {
+    } else if (matchesTerm(term, entry.name)) {
       visible.push(entry);
     }
   }
@@ -373,7 +371,7 @@ const filterEntries = (
 };
 
 function App() {
-  const [openFolder, setOpenFolder] = useState<FolderConfiguration | null>(null);
+  const [openFolder, setOpenFolder] = useState<UnifiedFolder | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [clocksOpen, setClocksOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
@@ -459,7 +457,32 @@ function App() {
   });
   const searchEngineTemplate = configuration.data?.settings.searchEngine;
 
-  const systemVisible = matchesTerm(searchTerm, 'Settings', 'System');
+  // Config entries plus the always-present System folder, treated uniformly.
+  const entriesWithSystem: ReadonlyArray<UnifiedEntry> =
+    configuration.data !== undefined
+      ? [...configuration.data.applications, SYSTEM_ENTRY]
+      : [];
+
+  /** Opening a built-in app always closes every drawer/dialog and the
+   *  search first (normalized behavior, from folder dialog or Enter). */
+  const runBuiltin = (id: BuiltinAppId): void => {
+    closeAllDrawers();
+    closeSearch();
+    switch (id) {
+      case 'settings':
+        setSettingsOpen(true);
+        break;
+      case 'weather':
+        setWeatherOpen(true);
+        break;
+      case 'calendar':
+        setCalendarOpen(true);
+        break;
+      case 'clocks':
+        setClocksOpen(true);
+        break;
+    }
+  };
 
   const openSearchEngine = (): void => {
     const query = searchTerm.trim();
@@ -467,6 +490,39 @@ function App() {
     if (searchEngineTemplate === undefined) return;
     const url = searchEngineTemplate.replace('{query}', encodeURIComponent(query));
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  /** Enter in search: always "click" the first match in grid order — a folder
+   *  matched by name opens it, a folder matched by a child activates that
+   *  child (app URL or built-in), a plain app opens its URL. With no
+   *  matches at all, fall back to the configured search engine. */
+  const activateFirstMatch = (): void => {
+    const actions: Array<() => void> = [];
+    for (const entry of filterEntries(entriesWithSystem, searchTerm)) {
+      if (entry.type === 'folder') {
+        if (matchesTerm(searchTerm, entry.name)) {
+          actions.push(() => setOpenFolder(entry));
+        } else {
+          for (const child of entry.applications) {
+            actions.push(
+              isBuiltinApplication(child)
+                ? () => runBuiltin(child.id)
+                : () => window.open(child.url, '_blank', 'noopener,noreferrer'),
+            );
+          }
+        }
+      } else {
+        actions.push(() => window.open(entry.url, '_blank', 'noopener,noreferrer'));
+      }
+    }
+    const first = actions[0];
+    if (first === undefined) {
+      openSearchEngine();
+      return;
+    }
+    closeSearch();
+    vibrate();
+    first();
   };
 
   // Splash gate: with OIDC configured, show nothing but a spinner until
@@ -579,13 +635,9 @@ function App() {
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   closeSearch();
-                } else if (
-                  event.key === 'Enter' &&
-                  configuration.data !== undefined &&
-                  filterEntries(configuration.data.applications, searchTerm).length === 0
-                ) {
+                } else if (event.key === 'Enter' && configuration.data !== undefined) {
                   event.preventDefault();
-                  openSearchEngine();
+                  activateFirstMatch();
                 }
               }}
               slotProps={{
@@ -713,7 +765,7 @@ function App() {
 }`}
             </Box>
           </Stack>
-        ) : filterEntries(configuration.data.applications, searchTerm).length === 0 && !systemVisible ? (
+        ) : filterEntries(entriesWithSystem, searchTerm).length === 0 ? (
           <Alert severity="info">
             <AlertTitle>No matches</AlertTitle>
             No apps or folders match &quot;{searchTerm}&quot;. Press <code>Enter</code> to search the web
@@ -731,7 +783,7 @@ function App() {
               pb: 8,
             }}
           >
-            {filterEntries(configuration.data.applications, searchTerm).map((entry) =>
+            {filterEntries(entriesWithSystem, searchTerm).map((entry) =>
               entry.type === 'folder' ? (
                 <FolderTile
                   key={`folder-${entry.name}`}
@@ -745,47 +797,6 @@ function App() {
                 />
               ),
             )}
-            {systemVisible && (
-              <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
-                <ButtonBase
-                  onClick={() => { vibrate(); setOpenFolder(SYSTEM_FOLDER); }}
-                  aria-label="Open folder System (1 application)"
-                  aria-haspopup="dialog"
-                  sx={(theme) => ({
-                    width: '100%',
-                    aspectRatio: '1',
-                    borderRadius: '28%',
-                    bgcolor: 'background.paper',
-                    color: 'primary.main',
-                    border: `1px solid ${theme.palette.divider}`,
-                    boxShadow: theme.shadows[2],
-                    transition: 'transform 120ms ease, box-shadow 120ms ease',
-                    '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
-                  })}
-                >
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(2, 1fr)',
-                      gridTemplateRows: 'repeat(2, 1fr)',
-                      gap: 0.75,
-                      width: '62%',
-                      aspectRatio: '1',
-                    }}
-                  >
-                    {[
-                      <SettingsIcon key="settings" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
-                      <WbSunny key="weather" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
-                      <CalendarMonth key="calendar" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
-                      <Schedule key="clocks" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
-                    ]}
-                  </Box>
-                </ButtonBase>
-                <Typography variant="body2" align="center" noWrap title="System" sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
-                  System
-                </Typography>
-              </Stack>
-            )}
           </Box>
         )}
       </Container>
@@ -793,10 +804,7 @@ function App() {
       <FolderDialog
         folder={openFolder}
         onClose={() => setOpenFolder(null)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenWeather={() => setWeatherOpen(true)}
-        onOpenCalendar={() => setCalendarOpen(true)}
-        onOpenClocks={() => setClocksOpen(true)}
+        onOpenBuiltin={runBuiltin}
       />
       <CalendarDrawer open={calendarOpen} onClose={() => setCalendarOpen(false)} />
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
