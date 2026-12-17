@@ -291,6 +291,15 @@ const BUILTIN_APPS = [
 
 type BuiltinAppId = (typeof BUILTIN_APPS)[number]['id'];
 
+/** Keyboard shortcut that opens each built-in app (shown in tooltips). */
+const BUILTIN_SHORTCUTS: Record<BuiltinAppId, string> = {
+  settings: 'S',
+  weather: 'W',
+  calendar: 'D',
+  clocks: 'H',
+  calculator: 'C',
+};
+
 /** A built-in app, modeled exactly like a config app (name + icon) plus its action id. */
 interface BuiltinApplication {
   kind: 'builtin';
@@ -430,15 +439,22 @@ const BuiltInTile = ({
   label,
   icon,
   onClick,
+  shortcut,
 }: {
   label: string;
   icon: React.ReactNode;
   onClick: () => void;
+  /** Keyboard shortcut shown in the tooltip, when one exists. */
+  shortcut?: string;
 }) => (
   <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
+    <Typography variant="body2" align="center" noWrap title={label} sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
+      {label}
+    </Typography>
+    <Tooltip title={shortcut !== undefined ? `${label} (${shortcut})` : label} placement="top" arrow>
     <ButtonBase
       onClick={() => { vibrate(); onClick(); }}
-      aria-label={`Open ${label}`}
+      aria-label={shortcut !== undefined ? `Open ${label} (${shortcut})` : `Open ${label}`}
       sx={(theme) => ({
         width: '100%',
         aspectRatio: '1',
@@ -533,6 +549,7 @@ const FolderDialog = ({
                 <BuiltInTile
                   key={application.id}
                   label={application.name}
+                  shortcut={BUILTIN_SHORTCUTS[application.id]}
                   icon={createElement(application.Icon, {
                     sx: { fontSize: { xs: 36, sm: 48 } },
                   })}
@@ -1241,7 +1258,7 @@ function App() {
                 input: {
                   startAdornment: <Search sx={{ mr: 1, color: 'action.active' }} />,
                   endAdornment: (
-                    <IconButton size="small" onClick={() => { vibrate(); closeSearch(); }} aria-label="Close search">
+                    <IconButton size="small" onClick={() => { vibrate(); closeSearch(); }} aria-label="Close search (Esc)">
                       <Close fontSize="small" />
                     </IconButton>
                   ),
@@ -1260,10 +1277,10 @@ function App() {
                 </ButtonBase>
               </Tooltip>
               <Box sx={{ flexGrow: 1, textAlign: 'center' }}>
-                <Tooltip title="Calendar (C)" placement="bottom" arrow>
+                <Tooltip title="Calendar (D)" placement="bottom" arrow>
                   <ButtonBase
                     onClick={() => { vibrate(); setCalendarOpen(true); }}
-                    aria-label="Open calendar (C)"
+                    aria-label="Open calendar (D)"
                     sx={{ borderRadius: 1, px: { xs: 0.25, sm: 1 }, py: 0.5 }}
                   >
                     <CurrentDate />
