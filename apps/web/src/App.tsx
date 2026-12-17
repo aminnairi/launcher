@@ -197,7 +197,7 @@ const ApplicationTile = ({
         sx={(theme) => ({
           width: '100%',
           aspectRatio: '1',
-          borderRadius: '28%',
+          borderRadius: `${theme.tileRadius}px`,
           bgcolor: 'background.paper',
           color: 'primary.main',
           border: `1px solid ${theme.palette.divider}`,
@@ -384,7 +384,7 @@ const FolderTile = ({
       sx={(theme) => ({
         width: '100%',
         aspectRatio: '1',
-        borderRadius: '28%',
+        borderRadius: `${theme.tileRadius}px`,
         bgcolor: 'background.paper',
         color: 'primary.main',
         border: `1px solid ${theme.palette.divider}`,
@@ -499,7 +499,7 @@ const BuiltInTile = ({
       sx={(theme) => ({
         width: '100%',
         aspectRatio: '1',
-        borderRadius: '28%',
+        borderRadius: `${theme.tileRadius}px`,
         bgcolor: 'background.paper',
         color: 'primary.main',
         border: `1px solid ${theme.palette.divider}`,
@@ -526,7 +526,7 @@ const AddAppTile = ({ onClick }: { onClick: () => void }) => (
       sx={(theme) => ({
         width: '100%',
         aspectRatio: '1',
-        borderRadius: '28%',
+        borderRadius: `${theme.tileRadius}px`,
         bgcolor: 'background.paper',
         color: 'primary.main',
         border: `2px dashed ${theme.palette.divider}`,
@@ -575,8 +575,8 @@ const FolderDialog = ({
     slotProps={{
       backdrop: { sx: { backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } },
       paper: {
-        sx: {
-          borderRadius: 4,
+        sx: (theme) => ({
+          borderRadius: `${theme.radius.lg}px`,
           minWidth: { xs: '85vw', sm: 420 },
           // Same name as the clicked tile so opening morphs tile → dialog.
           // Dropped as soon as closing starts (folder === null) so the tile
@@ -1396,7 +1396,7 @@ function App() {
               }}
             >
               {Array.from({ length: 8 }, (_, index) => (
-                <Skeleton key={index} variant="rounded" animation="wave" sx={{ aspectRatio: '1', borderRadius: '28%' }} />
+                <Skeleton key={index} variant="rounded" animation="wave" sx={(theme) => ({ aspectRatio: '1', borderRadius: `${theme.tileRadius}px` })} />
               ))}
             </Box>
           </Stack>
