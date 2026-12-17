@@ -20,14 +20,75 @@ export default defineConfig({
       },
       includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'maskable-512x512.png'],
       manifest: {
-        name: '@aminnairi/launcher',
-        short_name: 'launcher',
+        // Stable identity, independent of start_url: changing start_url
+        // later must not make browsers treat the app as a different PWA
+        // (duplicate installs).
+        id: '/',
+        name: 'Launcher',
+        short_name: 'Launcher',
         description: 'A mobile-style launcher for your apps.',
+        categories: ['utilities'],
         display: 'standalone',
+        // Lock the installed app to portrait (primary orientation);
+        // the browser UI is unaffected.
+        orientation: 'portrait-primary',
         start_url: '/',
         scope: '/',
+        // Long-press / right-click shortcuts on the installed app icon.
+        // Each target deep-links via `?drawer=<id>`, which the app reads
+        // on load (and via the launch queue when already open).
+        shortcuts: [
+          {
+            name: 'Calculator',
+            short_name: 'Calculator',
+            description: 'Open the calculator',
+            url: '/?drawer=calculator',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Calendar',
+            short_name: 'Calendar',
+            description: 'Open the calendar',
+            url: '/?drawer=calendar',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Clocks',
+            short_name: 'Clocks',
+            description: 'Open the world clocks',
+            url: '/?drawer=clocks',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Weather',
+            short_name: 'Weather',
+            description: 'Open the weather',
+            url: '/?drawer=weather',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+        ],
+        // Re-launching the installed app focuses the existing window
+        // instead of opening a new one (Chromium; ignored elsewhere).
+        launch_handler: { client_mode: 'focus-existing' },
         background_color: '#0f172a',
         theme_color: '#2563eb',
+        // Shown in the richer Android install prompt.
+        screenshots: [
+          {
+            src: '/screenshots/mobile-home.png',
+            sizes: '390x844',
+            type: 'image/png',
+            form_factor: 'narrow',
+            label: 'Launcher home screen on mobile',
+          },
+          {
+            src: '/screenshots/desktop.png',
+            sizes: '1440x900',
+            type: 'image/png',
+            form_factor: 'wide',
+            label: 'Launcher home screen on desktop',
+          },
+        ],
         icons: [
           { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
