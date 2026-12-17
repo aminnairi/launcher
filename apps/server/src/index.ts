@@ -3,7 +3,7 @@ import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 import { appRouter } from './router.ts';
 import { ConfigurationError, readConfiguration } from './config.ts';
 import { serveStaticApp } from './static.ts';
-import { getSessionUser, handleCallback, handleLogin, handleLogout } from './auth.ts';
+import { getSessionUser, handleCallback, handleLocalLogin, handleLogin, handleLogout } from './auth.ts';
 
 const port = Number(process.env['PORT'] ?? 8000);
 const host = process.env['HOST'] ?? '0.0.0.0';
@@ -37,6 +37,10 @@ const server = createServer((request, response) => {
     }
     if (request.url?.startsWith('/auth/callback')) {
       await handleCallback(request, response);
+      return;
+    }
+    if (request.url?.startsWith('/auth/local-login') && request.method === 'POST') {
+      await handleLocalLogin(request, response);
       return;
     }
     if (request.url?.startsWith('/auth/logout') && request.method === 'POST') {
