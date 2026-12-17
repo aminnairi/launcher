@@ -68,7 +68,7 @@ docker run -d --name launcher -p 8000:8000 -v "$PWD/config.json:/home/node/apps/
 
 > The image is published as `ghcr.io/aminnairi/launcher:latest`. To build it locally instead — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build).
 
-Your configuration (`./config.json`) is mounted read-only into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply. Remove the volume mount to use the configuration baked into the image.
+Your configuration (`./config.json`) is mounted read-only into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply. Remove the volume mount to use the example configuration baked into the image as the default.
 
 ## ⚙️ Configuration
 
