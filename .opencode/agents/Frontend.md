@@ -20,6 +20,11 @@
 - Use [Material UI `llms.txt`](https://mui.com/material-ui/llms.txt) as an index to fetch relevant `.md` documentation pages rather than guessing component props or APIs.
 - Centralize theme and styling decisions where possible instead of scattering one-off overrides.
 
+## Progressive Web App
+
+- Consult documentation about the [Vite PWA](https://vite-pwa-org.netlify.app/) package when asked about editing to the PWA
+- When asked about the manifest, consult the documentation for the [Web App Manifest](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest)
+
 ## Troubleshooting
 
 - Verify UI changes visually (including layout, states, and console/network errors when relevant).
