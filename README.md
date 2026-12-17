@@ -16,7 +16,7 @@
 - **Mobile-style launcher grid** — apps as rounded-square tiles (real icon URLs), 4 columns × N rows, with haptic feedback on tap
 - **Folders** — group apps into a folder tile (mini 2×2 preview); opens with a zoom animation over a blurred backdrop (one nesting level)
 - **Speed dial** — bottom-right `+` button to add a new app or folder (dialog form, saved to the server), or enter edit mode: every app/folder (also inside folders) gets edit/delete buttons (delete asks for confirmation), and the dial becomes a red ✕ — or press `Esc` — to stop editing. Tile titles sit above their icons
-- **Live top bar** — localized clock (click → world-clock drawer), short date (click → calendar drawer), weather, online/battery status, dark/light theme
+- **Live top bar** — localized clock (click → world-clock drawer), short date (click → calendar drawer), weather, online/battery status, shadcn themes (light/dark/auto)
 - **Weather** — current position (fallback: configured location), condition icon + temperature, right drawer with feels-like, humidity, wind, precipitation, hourly **rain forecast** and 7-day forecast
 - **World clocks** — defined in settings; click the hours to open the left drawer (Paris, Tokyo, Tunisia, …)
 - **Calendar** — top drawer with a navigable date picker, localized via your browser language, with a **Today** button (press `D` or open it from the System folder)
@@ -25,7 +25,7 @@
 - **Background** — random Unsplash mountain photo (or your own image URL), optionally blurred, configured in settings
 - **PWA** — installable, offline-capable shell; a non-dismissable **“New Version”** dialog appears when an update is ready
 - **OIDC sign-in** — optional; secure server-side login page shown instead of the apps when signed out
-- **Dark/light themes** — toggle button (or press `T`), system-auto mode, persisted in your browser
+- **Themes** — a full shadcn/ui-style theme (matched to shadcn’s neutral tokens, radius and component dimensions) in light, dark and system-auto variants; toggle button (or press `T`) cycles them, persisted in your browser
 - **Battery & connectivity indicators** — charge level/charging state and online/offline status at a glance
 
 ## 🚀 Getting started
@@ -154,7 +154,7 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 | `settings.weather[]` | Weather locations (`latitude`/`longitude`/`label`), shown as collapsibles in the weather drawer — a single object also works (browser geolocation is prepended when granted) |
 | `settings.clocks[]` | World clocks shown in the clocks drawer (`name` + IANA `timeZone`) |
 | `settings.auth` | `"oidc"` registration (register `<origin>/auth/callback` with your provider) or `"local"` with `email` + `password`; omit both to disable login. Legacy `settings.oidc` still works |
-| System folder | Always-present **System** folder tile containing the **Settings**, **Weather**, **Calendar**, **Clocks** and **Calculator** system apps; opening Settings shows the live settings editor (search engine, background, weather locations, clocks) that writes back to `config.json` on save and **cannot** change authentication. Apps and folders are managed with the speed dial (bottom-right): **New app** / **New folder** open a creation dialog, and **Edit mode** reveals a delete button under every app/folder (including inside folders, with confirmation); the red ✕ stops edit mode |
+| System folder | Always-present **System** folder tile containing the **Settings**, **Weather**, **Calendar**, **Clocks** and **Calculator** system apps; opening Settings shows the live settings editor (search engine, background) that writes back to `config.json` on save and **cannot** change authentication; weather locations are added from the weather drawer and world clocks from the clocks drawer (add/remove there too). Apps and folders are managed with the speed dial (bottom-right): **New app** / **New folder** open a creation dialog, and **Edit mode** reveals a delete button under every app/folder (including inside folders, with confirmation); the red ✕ stops edit mode |
 
 The file is validated on the server: if it doesn't match the expected shape, the error banner in the app (and the server log) explains exactly what's wrong — fix the file and reload, no restart needed.
 
@@ -167,7 +167,7 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | `/` | Open the search bar (filters apps/folders live) |
 | `Esc` | Close search / clear the term |
 | `Enter` (no matches) | Search the web with the configured search engine |
-| `T` | Cycle theme: light → dark → system |
+| `T` | Cycle theme: shadcn light → shadcn dark → system (auto) |
 | Click hours | World-clocks drawer (left) |
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |
