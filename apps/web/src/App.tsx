@@ -592,7 +592,9 @@ function App() {
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.isContentEditable);
-      if (!isTyping && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // While the calculator is open, its own keyboard handling owns
+      // digits/operators (incl. "/" and "c"); global shortcuts pause.
+      if (!isTyping && !calculatorOpen && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const key = event.key.toLowerCase();
         if (event.key === '/') {
           event.preventDefault();

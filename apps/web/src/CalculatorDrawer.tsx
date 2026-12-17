@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { Button, Drawer, IconButton, Stack, Typography } from '@mui/material';
-import Close from '@mui/icons-material/Close';
+import { useEffect, useState } from 'react';
+import { Button, Drawer, Stack, Typography } from '@mui/material';
 import Backspace from '@mui/icons-material/Backspace';
 import { vibrate } from './vibrate.ts';
 import { useRemountOnOpen } from './useRemountOnOpen.ts';
@@ -106,8 +105,77 @@ const CalculatorDrawer = ({
     setAwaitingOperand(true);
   };
 
+  // Physical keyboard drives the calculator while it is open:
+  // digits, ".", "+", "-", "*", "x", "/", "%", Enter/"=" for equals,
+  // Backspace to delete, "c" to clear, Esc to close, Ctrl/Cmd+C/V to
+  // copy the display to / paste a number from the clipboard. Handled keys are
+  // preventDefaulted so they neither type into focused controls nor
+  // fall through to app shortcuts (the app also pauses its shortcuts
+  // while the calculator is open).
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.altKey) return;
+      // Ctrl/Cmd+C copies the display; Ctrl/Cmd+V pastes a number from
+      // the clipboard as the current operand (non-numeric text ignored).
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+        event.preventDefault();
+        void navigator.clipboard?.writeText(display).catch(() => undefined);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        void navigator.clipboard?.readText().then((text) => {
+          const cleaned = text.trim().replace(/[\s,]/g, '');
+          if (/^-?\d*\.?\d+$/.test(cleaned)) {
+            setDisplay(format(Number(cleaned)));
+            setAwaitingOperand(false);
+          }
+        }).catch(() => undefined);
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) return;
+      const key = event.key;
+      if (/^[0-9]$/.test(key)) {
+        event.preventDefault();
+        inputDigit(key);
+      } else if (key === '.') {
+        event.preventDefault();
+        inputDecimal();
+      } else if (key === '+') {
+        event.preventDefault();
+        chooseOperator('+');
+      } else if (key === '-') {
+        event.preventDefault();
+        chooseOperator('-');
+      } else if (key === '*' || key === 'x' || key === 'X') {
+        event.preventDefault();
+        chooseOperator('×');
+      } else if (key === '/') {
+        event.preventDefault();
+        chooseOperator('÷');
+      } else if (key === '%') {
+        event.preventDefault();
+        percent();
+      } else if (key === 'Enter' || key === '=') {
+        event.preventDefault();
+        calculate();
+      } else if (key === 'Backspace') {
+        event.preventDefault();
+        backspace();
+      } else if (key.toLowerCase() === 'c') {
+        event.preventDefault();
+        clear();
+      } else if (key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, display, accumulator, operator, awaitingOperand, onClose]);
+
   const keys: Array<{ label: string; action: () => void; ariaLabel?: string; variant?: 'text' | 'outlined' | 'contained'; color?: 'inherit' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' }> = [
-    { label: 'AC', action: clear, ariaLabel: 'Clear all', color: 'error' },
+    { label: 'C', action: clear, ariaLabel: 'Clear (C)', color: 'error' },
     { label: '±', action: toggleSign, ariaLabel: 'Toggle sign' },
     { label: '%', action: percent, ariaLabel: 'Percent' },
     { label: '÷', action: () => chooseOperator('÷'), ariaLabel: 'Divide', color: 'primary' },
@@ -143,33 +211,43 @@ const CalculatorDrawer = ({
       aria-label="Calculator"
     >
       <Stack key={mountKey} sx={{ alignItems: 'center', py: 2, px: 2 }} spacing={1.5}>
-        <Stack
-          direction="row"
-          sx={{ width: '100%', maxWidth: 360, alignItems: 'center' }}
-        >
-          <Typography variant="h6" component="h2" sx={{ flexGrow: 1, fontFamily: '"JetBrains Mono", monospace' }}>
-            Calculator
-          </Typography>
-          <IconButton
-            onClick={() => { vibrate(); onClose(); }}
-            aria-label="Close calculator"
-          >
-            <Close />
-          </IconButton>
-        </Stack>
         <Typography
           variant="h3"
           aria-live="polite"
+          noWrap
+          title={display}
           sx={{
             width: '100%',
             maxWidth: 360,
             textAlign: 'right',
             fontFamily: '"JetBrains Mono", monospace',
-            overflowX: 'auto',
-            flexWrap: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
           }}
         >
           {display}
+        </Typography>
+        {/* Pending operation, directly under the main value. The line is
+            always rendered (with a fixed height) so the keypad below
+            never shifts when an operator is chosen or cleared. */}
+        <Typography
+          aria-live="polite"
+          noWrap
+          color="text.secondary"
+          sx={{
+            width: '100%',
+            maxWidth: 360,
+            minHeight: '1.5em',
+            textAlign: 'right',
+            fontFamily: '"JetBrains Mono", monospace',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {accumulator !== null && operator !== null
+            ? `${format(accumulator)} ${operator}`
+            : ' '}
         </Typography>
         <Stack sx={{ width: '100%', maxWidth: 360, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1 }}>
           {keys.map((key) => (
@@ -185,11 +263,6 @@ const CalculatorDrawer = ({
             </Button>
           ))}
         </Stack>
-        {accumulator !== null && operator !== null && (
-          <Typography color="text.secondary" sx={{ fontFamily: '"JetBrains Mono", monospace' }}>
-            {format(accumulator)} {operator}
-          </Typography>
-        )}
       </Stack>
     </Drawer>
   );
