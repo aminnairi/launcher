@@ -1,19 +1,29 @@
 import { createElement, useEffect, useId, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
+  Alert,
+  Button,
   ButtonBase,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   Drawer,
-  IconButton,
   Stack,
+  TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
+import Add from '@mui/icons-material/Add';
 import Air from '@mui/icons-material/Air';
 import Close from '@mui/icons-material/Close';
+import Delete from '@mui/icons-material/Delete';
+import LocationOn from '@mui/icons-material/LocationOn';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import Grain from '@mui/icons-material/Grain';
 import Opacity from '@mui/icons-material/Opacity';
@@ -25,6 +35,7 @@ import {
   weatherInfo,
   type WeatherData,
 } from './weather.ts';
+import { trpc } from './trpc.ts';
 import { vibrate } from './vibrate.ts';
 import { useRemountOnOpen } from './useRemountOnOpen.ts';
 
@@ -196,10 +207,14 @@ const WeatherLocationSection = ({
   location,
   expanded,
   onToggle,
+  onRemove,
 }: {
   location: WeatherLocation;
   expanded: boolean;
   onToggle: (expanded: boolean) => void;
+  /** When set (configured locations), a Remove button is shown below
+   *  the details. The browser-geolocation entry has none. */
+  onRemove?: () => void;
 }) => {
   const { data, failed } = useWeatherData(location);
   const panelId = useId();
@@ -268,6 +283,18 @@ const WeatherLocationSection = ({
         ) : (
           <WeatherDetails data={data} />
         )}
+        {onRemove !== undefined && (
+          <Button
+            color="error"
+            variant="outlined"
+            startIcon={<Delete />}
+            onClick={() => { vibrate(); onRemove(); }}
+            sx={{ mt: 2, display: 'flex', width: 'fit-content', mx: 'auto' }}
+            aria-label={`Remove location ${label}`}
+          >
+            Remove
+          </Button>
+        )}
       </AccordionDetails>
     </Accordion>
   );
@@ -309,6 +336,21 @@ const WeatherWidget = ({
     onOpenChange?.(next);
   };
   const mountKey = useRemountOnOpen(open);
+  const queryClient = useQueryClient();
+  const [addOpen, setAddOpen] = useState(false);
+  const [label, setLabel] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+  const addLocation = useMutation({
+    mutationFn: (location: { label: string; latitude: number; longitude: number }) =>
+      trpc.settings.addWeatherLocation.mutate(location),
+  });
+  const removeLocation = useMutation({
+    mutationFn: (index: number) => trpc.settings.removeWeatherLocation.mutate({ index }),
+  });
+  const [pendingRemove, setPendingRemove] = useState<{ index: number; label: string } | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [currentPosition, setCurrentPosition] = useState<WeatherLocation | undefined>(undefined);
   // Only one city section open at a time (index into effectiveLocations).
   const [expandedIndex, setExpandedIndex] = useState(0);
@@ -345,6 +387,64 @@ const WeatherWidget = ({
     currentPosition !== undefined ? [currentPosition, ...locations] : locations;
   const primary = effectiveLocations[0];
 
+  const openAdd = (): void => {
+    setLabel('');
+    setLatitude('');
+    setLongitude('');
+    setAddError(null);
+    setAddOpen(true);
+  };
+
+  const confirmRemove = (): void => {
+    const pending = pendingRemove;
+    setPendingRemove(null);
+    if (pending === null) return;
+    vibrate();
+    void removeLocation.mutateAsync(pending.index).then(
+      async (result) => {
+        if (!result.ok) {
+          setRemoveError(result.detail);
+          return;
+        }
+        setRemoveError(null);
+        setExpandedIndex(0);
+        queryClient.setQueryData(['configuration'], result.config);
+        await queryClient.invalidateQueries({ queryKey: ['configuration'] });
+      },
+      (error: unknown) =>
+        setRemoveError(error instanceof Error ? error.message : 'Could not remove the location.'),
+    );
+  };
+
+  const submitAdd = (): void => {
+    const lat = Number.parseFloat(latitude);
+    const lng = Number.parseFloat(longitude);
+    if (label.trim() === '') {
+      setAddError('A label is required.');
+      return;
+    }
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+      setAddError('Error on property "latitude": must be a number between -90 and 90.');
+      return;
+    }
+    if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+      setAddError('Error on property "longitude": must be a number between -180 and 180.');
+      return;
+    }
+    void addLocation.mutateAsync({ label: label.trim(), latitude: lat, longitude: lng }).then(
+      async (result) => {
+        if (!result.ok) {
+          setAddError(result.detail);
+          return;
+        }
+        setAddOpen(false);
+        queryClient.setQueryData(['configuration'], result.config);
+        await queryClient.invalidateQueries({ queryKey: ['configuration'] });
+      },
+      (error: unknown) => setAddError(error instanceof Error ? error.message : 'Could not add the location.'),
+    );
+  };
+
   return (
     <>
       <Tooltip title="Weather (W)" placement="bottom" arrow>
@@ -374,46 +474,127 @@ const WeatherWidget = ({
         aria-label="Weather details"
       >
         <Stack key={mountKey} sx={{ height: '100%' }}>
-          {/* Fixed top bar: simply "Weather" */}
-          <Stack
-            direction="row"
-            sx={{
-              alignItems: 'center',
-              px: 2,
-              py: 1,
-              borderBottom: 1,
-              borderColor: 'divider',
-              bgcolor: 'background.paper',
-            }}
-          >
-            <Typography variant="h6" component="h2" sx={{ flexGrow: 1, fontFamily: '"JetBrains Mono", monospace' }}>
-              Weather
-            </Typography>
-            <IconButton onClick={() => { vibrate(); setOpen(false); }} aria-label="Close weather">
-              <Close />
-            </IconButton>
-          </Stack>
-
           <Stack spacing={1.5} sx={{ p: { xs: 1.5, sm: 2 }, pb: 3, flexGrow: 1, overflowY: 'auto' }}>
-            {effectiveLocations.map((location, index) => (
-              <WeatherLocationSection
-                key={`${location.label ?? 'loc'}-${location.latitude}-${location.longitude}`}
-                location={location}
-                expanded={expandedIndex === index}
-                onToggle={(isExpanded) =>
-                  setExpandedIndex(isExpanded ? index : -1)
-                }
-              />
-            ))}
+            {effectiveLocations.map((location, index) => {
+              const isCurrentPosition = currentPosition !== undefined && index === 0;
+              const configIndex = currentPosition !== undefined ? index - 1 : index;
+              return (
+                <WeatherLocationSection
+                  key={`${location.label ?? 'loc'}-${location.latitude}-${location.longitude}`}
+                  location={location}
+                  expanded={expandedIndex === index}
+                  onToggle={(isExpanded) =>
+                    setExpandedIndex(isExpanded ? index : -1)
+                  }
+                  onRemove={
+                    isCurrentPosition
+                      ? undefined
+                      : () =>
+                          setPendingRemove({
+                            index: configIndex,
+                            label: location.label ?? 'this location',
+                          })
+                  }
+                />
+              );
+            })}
             {effectiveLocations.length === 0 && (
               <Typography color="text.secondary">
-                No weather locations configured. Add some under{' '}
-                <code>settings.weather</code> in the configuration file.
+                No weather locations configured. Add one with the button below.
               </Typography>
             )}
+            {removeError !== null && (
+              <Alert severity="error" onClose={() => setRemoveError(null)} sx={{ whiteSpace: 'pre-wrap' }}>
+                {removeError}
+              </Alert>
+            )}
+            <Button
+              variant="outlined"
+              startIcon={<Add />}
+              onClick={() => { vibrate(); openAdd(); }}
+              sx={{ alignSelf: 'stretch' }}
+            >
+              Add location
+            </Button>
           </Stack>
         </Stack>
       </Drawer>
+
+      <Dialog open={addOpen} onClose={() => setAddOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <LocationOn /> Add weather location
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {addError !== null && (
+              <Alert severity="error" sx={{ whiteSpace: 'pre-wrap' }}>{addError}</Alert>
+            )}
+            <TextField
+              label="Label"
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              autoFocus
+              fullWidth
+              size="small"
+              required
+              placeholder="Paris"
+              onKeyDown={(event) => { if (event.key === 'Enter') submitAdd(); }}
+            />
+            <Stack direction="row" spacing={1}>
+              <TextField
+                label="Latitude"
+                value={latitude}
+                onChange={(event) => setLatitude(event.target.value)}
+                fullWidth
+                size="small"
+                required
+                placeholder="48.8566"
+                slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                onKeyDown={(event) => { if (event.key === 'Enter') submitAdd(); }}
+              />
+              <TextField
+                label="Longitude"
+                value={longitude}
+                onChange={(event) => setLongitude(event.target.value)}
+                fullWidth
+                size="small"
+                required
+                placeholder="2.3522"
+                slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                onKeyDown={(event) => { if (event.key === 'Enter') submitAdd(); }}
+              />
+            </Stack>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button startIcon={<Close />} onClick={() => { vibrate(); setAddOpen(false); }} disabled={addLocation.isPending}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<Add />}
+            onClick={() => { vibrate(); submitAdd(); }}
+            disabled={addLocation.isPending}
+          >
+            {addLocation.isPending ? 'Adding…' : 'Add location'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={pendingRemove !== null} onClose={() => setPendingRemove(null)}>
+        <DialogTitle>Remove location</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Remove the weather location {pendingRemove !== null ? `"${pendingRemove.label}"` : ''} from the configured locations?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button startIcon={<Close />} onClick={() => setPendingRemove(null)}>Cancel</Button>
+          <Button color="error" variant="contained" startIcon={<Delete />} onClick={confirmRemove}>
+            Remove
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 };
