@@ -26,14 +26,16 @@ import GitHub from '@mui/icons-material/GitHub';
 import Login from '@mui/icons-material/Login';
 import WavingHand from '@mui/icons-material/WavingHand';
 import Search from '@mui/icons-material/Search';
+import SettingsIcon from '@mui/icons-material/Settings';
 import Background from './Background.tsx';
-import AuthButton from './AuthButton.tsx';
+import AuthButton, { LocalLoginForm } from './AuthButton.tsx';
 import BatteryStatus from './BatteryStatus.tsx';
 import CalendarDrawer from './CalendarDrawer.tsx';
 import { CurrentDate, CurrentTime } from './Clock.tsx';
 import PwaUpdateDialog from './PwaUpdateDialog.tsx';
 import ThemeModeSwitch from './ThemeModeSwitch.tsx';
 import OnlineStatus from './OnlineStatus.tsx';
+import SettingsDrawer from './SettingsDrawer.tsx';
 import { vibrate } from './vibrate.ts';
 import WeatherWidget from './WeatherWidget.tsx';
 import WorldClocksDrawer from './WorldClocksDrawer.tsx';
@@ -172,12 +174,47 @@ const FolderTile = ({
   </Stack>
 );
 
+const SYSTEM_FOLDER: FolderConfiguration = {
+  type: 'folder',
+  name: 'System',
+  icon: '',
+  applications: [],
+};
+
+/** The always-present Settings app tile (inside the System folder). */
+const SettingsAppTile = ({ onClick }: { onClick: () => void }) => (
+  <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
+    <ButtonBase
+      onClick={() => { vibrate(); onClick(); }}
+      aria-label="Open settings"
+      sx={(theme) => ({
+        width: '100%',
+        aspectRatio: '1',
+        borderRadius: '28%',
+        bgcolor: 'background.paper',
+        color: 'primary.main',
+        border: `1px solid ${theme.palette.divider}`,
+        boxShadow: theme.shadows[2],
+        transition: 'transform 120ms ease, box-shadow 120ms ease',
+        '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
+      })}
+    >
+      <SettingsIcon sx={{ fontSize: { xs: 36, sm: 48 } }} />
+    </ButtonBase>
+    <Typography variant="body2" align="center" noWrap title="Settings" sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
+      Settings
+    </Typography>
+  </Stack>
+);
+
 const FolderDialog = ({
   folder,
   onClose,
+  onOpenSettings,
 }: {
   folder: FolderConfiguration | null;
   onClose: () => void;
+  onOpenSettings?: () => void;
 }) => {
   // Keep rendering the last folder while the exit zoom-out runs, otherwise
   // the dialog would empty out as soon as `folder` becomes null.
@@ -222,6 +259,14 @@ const FolderDialog = ({
                 application={application}
               />
             ))}
+            {displayedFolder.name === 'System' && onOpenSettings !== undefined && (
+              <SettingsAppTile
+                onClick={() => {
+                  onClose();
+                  onOpenSettings();
+                }}
+              />
+            )}
           </Box>
         </DialogContent>
       </>
@@ -265,6 +310,7 @@ function App() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [clocksOpen, setClocksOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -309,7 +355,8 @@ function App() {
 
   // Login gate: while OIDC is configured, the whole app (not just the
   // button) waits for the auth check, so nothing flashes before redirect.
-  const oidc = configuration.data?.settings.oidc;
+  const authSettings = configuration.data?.settings.auth;
+  const oidc = authSettings;
   const auth = useQuery({
     queryKey: ['auth.me'],
     queryFn: () => trpc.auth.me.query(),
@@ -317,12 +364,14 @@ function App() {
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const searchEngineTemplate =
-    configuration.data?.settings.searchEngine ?? 'https://www.google.com/search?q={query}';
+  const searchEngineTemplate = configuration.data?.settings.searchEngine;
+
+  const systemVisible = matchesTerm(searchTerm, 'Settings', 'System');
 
   const openSearchEngine = (): void => {
     const query = searchTerm.trim();
     if (query === '') return;
+    if (searchEngineTemplate === undefined) return;
     const url = searchEngineTemplate.replace('{query}', encodeURIComponent(query));
     window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -397,16 +446,20 @@ function App() {
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 420 }}>
             You need to sign in to access launcher.
           </Typography>
-          <Button
-            component="a"
-            href="/auth/login"
-            variant="contained"
-            size="large"
-            startIcon={<Login />}
-            onClick={() => vibrate()}
-          >
-            {oidc.label}
-          </Button>
+          {authSettings?.type === 'local' ? (
+            <LocalLoginForm initialEmail={authSettings.email} />
+          ) : (
+            <Button
+              component="a"
+              href="/auth/login"
+              variant="contained"
+              size="large"
+              startIcon={<Login />}
+              onClick={() => vibrate()}
+            >
+              {authSettings?.type === 'oidc' ? authSettings.label : 'Sign in'}
+            </Button>
+          )}
         </Stack>
         <PwaUpdateDialog />
       </Box>
@@ -494,16 +547,12 @@ function App() {
                 <WeatherWidget
                   open={weatherOpen}
                   onOpenChange={setWeatherOpen}
-                  locations={
-                    configuration.data?.settings.weather ?? [
-                      { latitude: 48.8566, longitude: 2.3522 },
-                    ]
-                  }
+                  locations={configuration.data?.settings.weather ?? []}
                 />
                 <OnlineStatus />
                 <BatteryStatus />
                 <ThemeModeSwitch />
-                <AuthButton oidc={oidc} user={auth.data ?? null} />
+                <AuthButton oidc={authSettings !== undefined ? { label: authSettings.type === 'oidc' ? authSettings.label : 'Sign in' } : undefined} user={auth.data ?? null} />
               </Box>
             </>
           )}
@@ -571,7 +620,7 @@ function App() {
 }`}
             </Box>
           </Stack>
-        ) : filterEntries(configuration.data.applications, searchTerm).length === 0 ? (
+        ) : filterEntries(configuration.data.applications, searchTerm).length === 0 && !systemVisible ? (
           <Alert severity="info">
             <AlertTitle>No matches</AlertTitle>
             No apps or folders match &quot;{searchTerm}&quot;. Press <code>Enter</code> to search the web
@@ -603,12 +652,38 @@ function App() {
                 />
               ),
             )}
+            {systemVisible && (
+              <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
+                <ButtonBase
+                  onClick={() => { vibrate(); setOpenFolder(SYSTEM_FOLDER); }}
+                  aria-label="Open folder System (1 application)"
+                  aria-haspopup="dialog"
+                  sx={(theme) => ({
+                    width: '100%',
+                    aspectRatio: '1',
+                    borderRadius: '28%',
+                    bgcolor: 'background.paper',
+                    color: 'primary.main',
+                    border: `1px solid ${theme.palette.divider}`,
+                    boxShadow: theme.shadows[2],
+                    transition: 'transform 120ms ease, box-shadow 120ms ease',
+                    '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
+                  })}
+                >
+                  <SettingsIcon sx={{ fontSize: { xs: 36, sm: 48 } }} />
+                </ButtonBase>
+                <Typography variant="body2" align="center" noWrap title="System" sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
+                  System
+                </Typography>
+              </Stack>
+            )}
           </Box>
         )}
       </Container>
       </Box>
-      <FolderDialog folder={openFolder} onClose={() => setOpenFolder(null)} />
+      <FolderDialog folder={openFolder} onClose={() => setOpenFolder(null)} onOpenSettings={() => setSettingsOpen(true)} />
       <CalendarDrawer open={calendarOpen} onClose={() => setCalendarOpen(false)} />
+      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <WorldClocksDrawer
         open={clocksOpen}
         onClose={() => setClocksOpen(false)}
