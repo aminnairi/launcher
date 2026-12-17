@@ -24,11 +24,15 @@ export const FIELD_DESCRIPTIONS = {
   'settings.weather.longitude':
     'settings.weather.longitude: longitude (-180 to 180) of the location whose weather is shown, e.g. 2.3522 for Paris. Defaults to Paris.',
   'settings.weather.label':
-    'settings.weather.label: optional display name for the weather location, e.g. "Paris".',
+    'settings.weather.label: required display name for the weather location, e.g. "Paris". Must not be empty.',
   'settings.clocks[].name':
     'settings.clocks[].name: display name of a world clock shown in the clocks drawer, e.g. "Paris".',
   'settings.clocks[].timeZone':
     'settings.clocks[].timeZone: IANA timezone id of a world clock, e.g. "Europe/Paris", "Asia/Tokyo", "Africa/Tunis".',
+  'settings.auth.local.email':
+    'settings.auth.email (type "local"): the login email address. Must be a valid email.',
+  'settings.auth.local.password':
+    'settings.auth.password (type "local"): the login password. Stored server-side only, never sent to the browser.',
   'settings.oidc.issuer':
     'settings.oidc.issuer: base URL of the OpenID Connect provider (IdP), e.g. "https://accounts.google.com" or your own Keycloak/Authentik issuer. Must be a valid http(s) URL. Omit settings.oidc to disable login.',
   'settings.oidc.redirectUri':
@@ -44,8 +48,6 @@ export const FIELD_DESCRIPTIONS = {
   'settings.searchEngine':
     'settings.searchEngine: URL template opened (in a new tab) when Enter is pressed in the search bar and no app matches. It must contain the placeholder {query}, e.g. "https://www.google.com/search?q={query}".',
 } as const;
-
-export const DEFAULT_SEARCH_ENGINE = 'https://www.google.com/search?q={query}';
 
 const searchEngineSchema = z
   .string({ message: 'settings.searchEngine must be a string URL template' })
@@ -106,7 +108,7 @@ const folderEntrySchema = z.object({
 
 // A grid entry is either a single app or a folder grouping several apps.
 // Folder is tried first so entries with a nested "applications" array parse as folders.
-const entrySchema = z.union([folderEntrySchema, appEntrySchema]);
+export const entrySchema = z.union([folderEntrySchema, appEntrySchema]);
 
 const isValidTimeZone = (timeZone: string): boolean => {
   try {
@@ -130,24 +132,19 @@ const clockSchema = z.object({
     }),
 });
 
-export const DEFAULT_CLOCKS = [
-  { name: 'Paris', timeZone: 'Europe/Paris' },
-  { name: 'Tokyo', timeZone: 'Asia/Tokyo' },
-  { name: 'Tunisia', timeZone: 'Africa/Tunis' },
-] as const;
-
 const weatherSettingsSchema = z.object({
   latitude: z
     .number({ message: 'weather latitude must be a number' })
     .min(-90, 'weather latitude must be between -90 and 90')
-    .max(90, 'weather latitude must be between -90 and 90')
-    .prefault(48.8566),
+    .max(90, 'weather latitude must be between -90 and 90'),
   longitude: z
     .number({ message: 'weather longitude must be a number' })
     .min(-180, 'weather longitude must be between -180 and 180')
-    .max(180, 'weather longitude must be between -180 and 180')
-    .prefault(2.3522),
-  label: z.string({ message: 'weather label must be a string' }).trim().min(1).optional(),
+    .max(180, 'weather longitude must be between -180 and 180'),
+  label: z
+    .string({ message: 'weather label must be a string' })
+    .trim()
+    .min(1, 'weather label must not be empty'),
 });
 
 const oidcSettingsSchema = z.object({
@@ -158,34 +155,49 @@ const oidcSettingsSchema = z.object({
     .trim()
     .min(1, 'settings.oidc.clientId must not be empty'),
   clientSecret: z.string().trim().min(1).optional(),
-  scope: z.string().trim().min(1).prefault('openid profile email'),
-  label: z.string().trim().min(1).prefault('Sign in'),
+  scope: z.string().trim().min(1),
+  label: z.string().trim().min(1),
 });
 
+const oidcAuthSchema = oidcSettingsSchema.extend({
+  type: z.literal('oidc'),
+});
+
+const localAuthSchema = z.object({
+  type: z.literal('local'),
+  email: z.email({ message: 'settings.auth.email must be a valid email address' }),
+  password: z
+    .string({ message: 'settings.auth.password must be a string' })
+    .min(1, 'settings.auth.password must not be empty'),
+});
+
+/** Authentication settings: exactly one of OIDC or local email/password. */
+export const authSettingsSchema = z.discriminatedUnion('type', [
+  oidcAuthSchema,
+  localAuthSchema,
+]);
+
+// No default values anywhere in settings: every field must be explicit in config.json.
 export const configurationSchema = z.object({
-  settings: z
-    .object({
-      // Optional OIDC registration; absent means login is disabled (no button shown).
-      oidc: oidcSettingsSchema.optional(),
-      searchEngine: searchEngineSchema.default(DEFAULT_SEARCH_ENGINE),
-      // One location object or several; always normalized to an array.
-      weather: z
-        .union([weatherSettingsSchema, z.array(weatherSettingsSchema).min(1)])
-        .transform((value) => (Array.isArray(value) ? value : [value]))
-        .prefault({}),
-      // World clocks are defined here (settings), never added from the UI.
-      clocks: z.array(clockSchema).prefault([...DEFAULT_CLOCKS]),
-      background: z
-        .object({
-          // Optional custom background image URL; when omitted a random
-          // Unsplash mountain photo is used.
-          image: urlSchema('background.image').optional(),
-          // Apply a blur over the background image when true.
-          blur: z.boolean().default(false),
-        })
-        .prefault({}),
-    })
-    .prefault({}),
+  settings: z.object({
+    // Optional authentication (OIDC or local). Legacy `oidc` is still accepted.
+    auth: authSettingsSchema.optional(),
+    oidc: oidcSettingsSchema.optional(),
+    searchEngine: searchEngineSchema,
+    // One location object or several; always normalized to an array.
+    weather: z
+      .union([weatherSettingsSchema, z.array(weatherSettingsSchema).min(1)])
+      .transform((value) => (Array.isArray(value) ? value : [value])),
+    // World clocks are defined here (settings), never added from the UI.
+    clocks: z.array(clockSchema),
+    background: z.object({
+      // Optional custom background image URL; when omitted a random
+      // Unsplash mountain photo is used.
+      image: urlSchema('background.image').optional(),
+      // Apply a blur over the background image.
+      blur: z.boolean(),
+    }),
+  }),
   applications: z.array(entrySchema, {
     message:
       'applications must be an array of { name, icon, url } apps or { type: "folder", name, applications: [...] } folders',
@@ -202,6 +214,60 @@ export type FolderConfiguration = Extract<
   { type: 'folder' }
 >;
 export type EntryConfiguration = Configuration['applications'][number];
+export type AuthConfiguration = Configuration['settings']['auth'];
+
+/**
+ * Settings the in-app Settings screen may change. Deliberately excludes
+ * authentication (`auth`/`oidc`): auth can only be configured via the
+ * config file / environment on the server, never from the client.
+ * Strict: unknown keys (including any auth attempt) are rejected.
+ */
+export const settingsUpdateSchema = z.strictObject({
+  searchEngine: searchEngineSchema.optional(),
+  background: z
+    .strictObject({
+      image: urlSchema('background.image').nullable().optional(),
+      blur: z.boolean().optional(),
+    })
+    .optional(),
+  weather: z.array(weatherSettingsSchema).min(1).optional(),
+  clocks: z.array(clockSchema).optional(),
+  applications: z.array(entrySchema).optional(),
+});
+export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>;
+
+/**
+ * Exact settings fields that can fail validation on update, as dotted paths.
+ * Template-literal index segments keep per-row fields (weather/clocks) type-safe.
+ */
+export type SettingsField =
+  | 'searchEngine'
+  | 'background'
+  | 'background.image'
+  | 'background.blur'
+  | 'weather'
+  | `weather.${number}.latitude`
+  | `weather.${number}.longitude`
+  | `weather.${number}.label`
+  | 'clocks'
+  | `clocks.${number}.name`
+  | `clocks.${number}.timeZone`
+  | 'applications'
+  | `applications.${number}.name`
+  | `applications.${number}.icon`
+  | `applications.${number}.url`
+  | `applications.${number}.applications`
+  | `applications.${number}.applications.${number}.name`
+  | `applications.${number}.applications.${number}.icon`
+  | `applications.${number}.applications.${number}.url`;
+
+/** Map of exact field path -> validation message, shared server <-> client. */
+export type SettingsFieldErrors = Partial<Record<SettingsField, string>>;
+
+/** Effective auth settings: explicit `auth`, or legacy `oidc` normalized to type "oidc". */
+export const getAuthSettings = (
+  settings: Configuration['settings'],
+): AuthConfiguration => settings.auth ?? (settings.oidc !== undefined ? { ...settings.oidc, type: 'oidc' as const } : undefined);
 
 export class ConfigurationError extends Error {
   readonly errors: ReadonlyArray<string>;
@@ -230,6 +296,15 @@ const describePath = (path: ReadonlyArray<PropertyKey>): keyof typeof FIELD_DESC
     if (path[2] === 'latitude') return 'settings.weather.latitude';
     if (path[2] === 'longitude') return 'settings.weather.longitude';
     return 'settings.weather.label';
+  }
+  if (path[0] === 'settings' && path[1] === 'auth') {
+    const field = path[2];
+    if (field === 'email') return 'settings.auth.local.email';
+    if (field === 'password') return 'settings.auth.local.password';
+    if (field === 'issuer' || field === 'redirectUri' || field === 'clientId' || field === 'clientSecret' || field === 'scope' || field === 'label') {
+      return `settings.oidc.${field}`;
+    }
+    return 'settings.oidc.issuer';
   }
   if (path[0] === 'settings' && path[1] === 'oidc') {
     const field = path[2];
@@ -327,20 +402,22 @@ export const readConfiguration = async (
     const envIssuer = process.env['OIDC_ISSUER'];
     const envClientId = process.env['OIDC_CLIENT_ID'];
     if (envIssuer !== undefined || envClientId !== undefined) {
-      const current = result.data.settings.oidc;
+      const current = getAuthSettings(result.data.settings);
+      const currentOidc = current?.type === 'oidc' ? current : undefined;
       const overridden = {
-        issuer: envIssuer ?? current?.issuer ?? '',
-        redirectUri: process.env['OIDC_REDIRECT_URI'] ?? current?.redirectUri ?? '',
-        clientId: envClientId ?? current?.clientId ?? '',
-        ...((process.env['OIDC_CLIENT_SECRET'] ?? current?.clientSecret) !== undefined
-          ? { clientSecret: process.env['OIDC_CLIENT_SECRET'] ?? current?.clientSecret }
+        type: 'oidc' as const,
+        issuer: envIssuer ?? currentOidc?.issuer ?? '',
+        redirectUri: process.env['OIDC_REDIRECT_URI'] ?? currentOidc?.redirectUri ?? '',
+        clientId: envClientId ?? currentOidc?.clientId ?? '',
+        ...((process.env['OIDC_CLIENT_SECRET'] ?? currentOidc?.clientSecret) !== undefined
+          ? { clientSecret: process.env['OIDC_CLIENT_SECRET'] ?? currentOidc?.clientSecret }
           : {}),
-        scope: process.env['OIDC_SCOPE'] ?? current?.scope ?? 'openid profile email',
-        label: process.env['OIDC_LABEL'] ?? current?.label ?? 'Sign in',
+        scope: process.env['OIDC_SCOPE'] ?? currentOidc?.scope ?? '',
+        label: process.env['OIDC_LABEL'] ?? currentOidc?.label ?? '',
       };
       const reparsed = configurationSchema.safeParse({
         ...result.data,
-        settings: { ...result.data.settings, oidc: overridden },
+        settings: { ...result.data.settings, auth: overridden },
       });
       if (!reparsed.success) {
         const errors = formatConfigurationErrors(reparsed.error);
