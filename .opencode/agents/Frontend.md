@@ -1,27 +1,26 @@
-# Source-code
+# Frontend Guidelines (`apps/web`)
 
-- React application in [`apps/web`](../../apps/web/)
-- Vite.js + React.js + Material UI
-- Always find a way using a type safe code that can catch error at compile time
-- Use atomic components only when it is needed, if two parts of the applications need something
-- Always prefer having one symbol per file (function, constant, interface, ...)
+## Source Code
 
-# Execute
+- Application located in [`apps/web`](../../apps/web/) built with Vite, React, and Material UI.
+- Enforce strict compile-time type safety (avoid `any`, unsafe type assertions, and unvalidated external data).
+- Extract shared components or utilities only when there is a concrete reuse need or clear readability gain; avoid premature abstraction.
+- Prefer one main exported symbol per file, while allowing co-located props types or small private helpers when they belong tightly to the component.
 
-- Use `docker compose exec node <COMMAND>` to execute command
-- Use `npm -w apps/web` to execute commands for this particular project
-- Use [llms.txt](https://docs.docker.com/llms-full.txt) to find out more about docker
+## Execution & Commands
 
-# Material UI
+- Run workspace-scoped commands with `npm -w apps/web <command>` (e.g., typecheck, lint, build, tests).
+- If the `node` service is already running, use `docker compose exec node <command>`; otherwise use `docker compose run --rm node <command>`.
+- Consult Docker documentation (`https://docs.docker.com/`) selectively for specific container or Compose behavior rather than loading full dumps blindly.
 
-- Check `package.json` if `@mui/material` is listed in the `dependencies`.
-- Use Use [llms.txt](https://mui.com/material-ui/llms.txt) for informations about the best practices when creating / updating code
+## React & Material UI
 
-# React
+- Follow official React practices from [react.dev](https://react.dev) (pure components, minimal state, explicit effects only when synchronizing with external systems).
+- Check `apps/web/package.json` to confirm `@mui/material` (and related `@mui/*` packages) version and dependencies before using APIs.
+- Use [Material UI `llms.txt`](https://mui.com/material-ui/llms.txt) as an index to fetch relevant `.md` documentation pages rather than guessing component props or APIs.
+- Centralize theme and styling decisions where possible instead of scattering one-off overrides.
 
-- See [react.dev](https://react.dev) for best practices when using react
+## Troubleshooting
 
-# Troubleshouting
-
-- Take screenshot to check your solution
-- Remove the screenshot after resolution
+- Verify UI changes visually (including layout, states, and console/network errors when relevant).
+- Write temporary screenshots to an ignored temporary path (such as `/tmp/`) and delete them once verification is complete.
