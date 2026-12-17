@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Button, Drawer, IconButton, Stack, Typography } from '@mui/material';
+import { Button, Drawer, Stack } from '@mui/material';
 import { DateCalendar, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import Close from '@mui/icons-material/Close';
 import TodayIcon from '@mui/icons-material/Today';
 import dayjs from 'dayjs';
 import { vibrate } from './vibrate.ts';
@@ -71,20 +70,6 @@ const CalendarDrawer = ({
       aria-label="Calendar"
     >
       <Stack key={mountKey} sx={{ alignItems: 'center', py: 2, px: 1 }} spacing={1}>
-        <Stack
-          direction="row"
-          sx={{ width: '100%', maxWidth: 360, alignItems: 'center', px: 1 }}
-        >
-          <Typography variant="h6" component="h2" sx={{ flexGrow: 1, fontFamily: '"JetBrains Mono", monospace' }}>
-            Calendar
-          </Typography>
-          <IconButton
-            onClick={() => { vibrate(); onClose(); }}
-            aria-label="Close calendar"
-          >
-            <Close />
-          </IconButton>
-        </Stack>
         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={locale}>
           <DateCalendar
             value={value}
