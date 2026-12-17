@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
 import { IconButton, Tooltip } from '@mui/material';
-import { useColorScheme } from '@mui/material/styles';
 import BrightnessAuto from '@mui/icons-material/BrightnessAuto';
 import DarkMode from '@mui/icons-material/DarkMode';
 import LightMode from '@mui/icons-material/LightMode';
 import { vibrate } from './vibrate.ts';
-
-type ThemeMode = 'light' | 'dark' | 'system';
+import { useThemeMode } from './theme.ts';
+import type { ThemeMode } from './theme.ts';
 
 const NEXT_MODE: Readonly<Record<ThemeMode, ThemeMode>> = {
   light: 'dark',
@@ -22,14 +21,13 @@ const MODE_LABEL: Readonly<Record<ThemeMode, string>> = {
 
 /**
  * Theme selector shown at the top-right of the app bar.
- * Cycles light → dark → system (auto) on each click or when pressing "T"
- * (unless typing in a text field, e.g. the search bar).
- * Uses MUI's color-scheme support (persisted to localStorage by ThemeProvider).
+ * Cycles light → dark → system (auto) on each click or when pressing
+ * "T" (unless typing in a text field, e.g. the search bar). All three
+ * resolve to the shadcn theme (light/dark token sets). The choice is
+ * persisted in localStorage by the provider in main.tsx.
  */
 const ThemeModeSwitch = () => {
-  const { mode, setMode } = useColorScheme();
-  const currentMode: ThemeMode =
-    mode === 'dark' || mode === 'system' ? mode : 'light';
+  const { mode: currentMode, setMode } = useThemeMode();
   const nextMode = NEXT_MODE[currentMode];
   const label = `Switch to ${MODE_LABEL[nextMode].toLowerCase()} (T)`;
 
