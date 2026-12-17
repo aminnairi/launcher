@@ -28,8 +28,8 @@ const formatDate = (date: Date, shortest = false): string =>
   date.toLocaleDateString(
     navigatorLocale(),
     shortest
-      ? // Small form factors (xs/sm): shortest form, MM/YY only (e.g. "12/26").
-        { month: '2-digit', year: '2-digit' }
+      ? // Small form factors (xs/sm): shortest form, day + short month (e.g. "17 Dec").
+        { day: 'numeric', month: 'short' }
       : { weekday: 'short', month: 'short', day: 'numeric' },
   );
 
@@ -41,7 +41,7 @@ export const CurrentTime = () => {
     <Typography
       variant="body1"
       component="span"
-      sx={{ fontFamily: '"JetBrains Mono", monospace', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+      sx={{ fontVariantNumeric: 'tabular-nums' }}
       aria-label={`Current time ${time}`}
     >
       {time}
