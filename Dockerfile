@@ -31,8 +31,9 @@ WORKDIR /home/node
 # Server bundle (single self-contained file, Node builtins only)
 COPY --from=build /home/node/apps/server/dist ./apps/server/dist
 COPY --from=build /home/node/apps/server/package.json ./apps/server/package.json
-# Default configuration (override by bind-mounting your own config.json)
-COPY --from=build /home/node/apps/server/config.json ./apps/server/config.json
+# Default configuration: the example file, baked in as config.json
+# (override by bind-mounting your own config.json over it)
+COPY --from=build /home/node/apps/server/config.example.json ./apps/server/config.json
 # Compiled web app, served by the server at ../web/dist relative to the bundle
 COPY --from=build /home/node/apps/web/dist ./apps/web/dist
 
