@@ -553,7 +553,8 @@ function App() {
     return (
       <Box
         sx={{
-          minHeight: '100vh',
+          height: '100dvh',
+          overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
           color: 'text.primary',
@@ -588,10 +589,6 @@ function App() {
           spacing={3}
           sx={{ position: 'relative', zIndex: 1, flexGrow: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', textAlign: 'center', px: 2 }}
         >
-          <Login sx={{ fontSize: 56 }} color="primary" />
-          <Typography variant="h4" sx={{ fontFamily: '"JetBrains Mono", monospace' }}>
-            Sign in required
-          </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 420 }}>
             You need to sign in to access launcher.
           </Typography>
