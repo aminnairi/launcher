@@ -1,5 +1,5 @@
 import { cloneElement, createElement, forwardRef, isValidElement, useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   AlertTitle,
@@ -9,6 +9,7 @@ import {
   ButtonBase,
   CircularProgress,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   Container,
@@ -20,7 +21,11 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import Add from '@mui/icons-material/Add';
+import Apps from '@mui/icons-material/Apps';
 import Close from '@mui/icons-material/Close';
+import Delete from '@mui/icons-material/Delete';
+import Edit from '@mui/icons-material/Edit';
 import GitHub from '@mui/icons-material/GitHub';
 import Login from '@mui/icons-material/Login';
 import WavingHand from '@mui/icons-material/WavingHand';
@@ -43,16 +48,137 @@ import SettingsDrawer from './SettingsDrawer.tsx';
 import { vibrate } from './vibrate.ts';
 import WeatherWidget from './WeatherWidget.tsx';
 import WorldClocksDrawer from './WorldClocksDrawer.tsx';
+import CreateEntryDialog from './CreateEntryDialog.tsx';
+import type { CreatedEntry } from './CreateEntryDialog.tsx';
+import SpeedDialMenu from './SpeedDialMenu.tsx';
 import { trpc } from './trpc.ts';
 import type { FadeProps } from '@mui/material/Fade';
 import folderViewTransitionName from './folderViewTransitionName.ts';
 import withViewTransition from './withViewTransition.ts';
-import type { ApplicationConfiguration } from '@aminnairi/launcher-server/config';
+import type { ApplicationConfiguration, EntryConfiguration } from '@aminnairi/launcher-server/config';
 
 
-const ApplicationTile = ({ application }: { application: ApplicationConfiguration }) => {
+/** Small edit affordance shown under a tile while edit mode is on. */
+const TileEditButton = ({
+  label,
+  onEdit,
+}: {
+  label: string;
+  onEdit: () => void;
+}) => (
+  <IconButton
+    size="small"
+    color="primary"
+    aria-label={label}
+    onClick={(event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      vibrate();
+      onEdit();
+    }}
+    sx={(theme) => ({
+      bgcolor: 'background.paper',
+      border: `1px solid ${theme.palette.divider}`,
+      boxShadow: theme.shadows[1],
+      '&:hover': { bgcolor: 'primary.main', color: 'common.white' },
+    })}
+  >
+    <Edit fontSize="small" />
+  </IconButton>
+);
+
+/** Small delete affordance shown under a tile while edit mode is on. */
+const TileDeleteButton = ({
+  label,
+  onDelete,
+}: {
+  label: string;
+  onDelete: () => void;
+}) => (
+  <IconButton
+    size="small"
+    color="error"
+    aria-label={label}
+    onClick={(event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      vibrate();
+      onDelete();
+    }}
+    sx={(theme) => ({
+      bgcolor: 'background.paper',
+      border: `1px solid ${theme.palette.divider}`,
+      boxShadow: theme.shadows[1],
+      '&:hover': { bgcolor: 'error.main', color: 'common.white' },
+    })}
+  >
+    <Delete fontSize="small" />
+  </IconButton>
+);
+
+/**
+ * App icon image with a fallback: if the configured icon URL fails to
+ * load (broken/expired link), a generic app glyph is shown instead of
+ * a broken-image placeholder.
+ */
+const AppIconImage = ({
+  src,
+  altName,
+  sx,
+}: {
+  src: string;
+  altName: string;
+  sx: import('@mui/material').SxProps<import('@mui/material').Theme>;
+}) => {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [src]);
+  if (broken) {
+    return (
+      <Box
+        role="img"
+        aria-label={`Icon for ${altName} unavailable`}
+        sx={[
+          ...(Array.isArray(sx) ? sx : [sx]),
+          { display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary' },
+        ]}
+      >
+        <Apps sx={{ width: '55%', height: '55%' }} />
+      </Box>
+    );
+  }
+  return (
+    <Box
+      component="img"
+      src={src}
+      alt=""
+      onError={() => setBroken(true)}
+      sx={sx}
+    />
+  );
+};
+
+const ApplicationTile = ({
+  application,
+  onDelete,
+  onEdit,
+}: {
+  application: ApplicationConfiguration;
+  /** When set (edit mode), an edit button is shown below the tile. */
+  onEdit?: () => void;
+  /** When set (edit mode), a delete button is shown below the tile. */
+  onDelete?: () => void;
+}) => {
   return (
     <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
+      <Typography
+        variant="body2"
+        align="center"
+        noWrap
+        title={application.name}
+        sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}
+      >
+        {application.name}
+      </Typography>
       <ButtonBase
         component="a"
         href={application.url}
@@ -75,22 +201,22 @@ const ApplicationTile = ({ application }: { application: ApplicationConfiguratio
           },
         })}
       >
-        <Box
-          component="img"
+        <AppIconImage
           src={application.icon}
-          alt=""
+          altName={application.name}
           sx={{ width: '58%', height: '58%', objectFit: 'contain', pointerEvents: 'none' }}
         />
       </ButtonBase>
-      <Typography
-        variant="body2"
-        align="center"
-        noWrap
-        title={application.name}
-        sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}
-      >
-        {application.name}
-      </Typography>
+      {(onEdit !== undefined || onDelete !== undefined) && (
+        <Stack direction="row" spacing={1}>
+          {onEdit !== undefined && (
+            <TileEditButton label={`Edit app ${application.name}`} onEdit={onEdit} />
+          )}
+          {onDelete !== undefined && (
+            <TileDeleteButton label={`Delete app ${application.name}`} onDelete={onDelete} />
+          )}
+        </Stack>
+      )}
     </Stack>
   );
 };
@@ -181,6 +307,8 @@ interface UnifiedFolder {
   name: string;
   icon: string;
   applications: ReadonlyArray<UnifiedApplication>;
+  /** The always-present System folder: built in, never deletable. */
+  builtin?: boolean;
 }
 
 type UnifiedEntry = ApplicationConfiguration | UnifiedFolder;
@@ -193,6 +321,7 @@ const SYSTEM_ENTRY: UnifiedFolder = {
   type: 'folder',
   name: 'System',
   icon: '',
+  builtin: true,
   applications: BUILTIN_APPS.map((builtin) => ({
     kind: 'builtin' as const,
     id: builtin.id,
@@ -205,11 +334,19 @@ const SYSTEM_ENTRY: UnifiedFolder = {
 const FolderTile = ({
   folder,
   onOpen,
+  onDelete,
+  onEdit,
   viewTransitionName,
   hidden = false,
 }: {
   folder: UnifiedFolder;
   onOpen: (folder: UnifiedFolder) => void;
+  /** When set (edit mode, config folders only), an edit button is
+   *  shown below the tile. */
+  onEdit?: () => void;
+  /** When set (edit mode, config folders only), a delete button is
+   *  shown below the tile. */
+  onDelete?: () => void;
   /** Shared-element name for the open morph; 'none' while this folder's
    *  dialog is open (the dialog paper owns the name in that snapshot). */
   viewTransitionName?: string;
@@ -326,10 +463,21 @@ const FolderDialog = ({
   folder,
   onClose,
   onOpenBuiltin,
+  editMode = false,
+  onDeleteApplication,
+  onEditApplication,
+  onAddApplication,
 }: {
   folder: UnifiedFolder | null;
   onClose: () => void;
   onOpenBuiltin?: (id: BuiltinAppId) => void;
+  /** In edit mode, config apps get edit/delete buttons below their tile
+   *  (built-in system apps never do). */
+  editMode?: boolean;
+  onDeleteApplication?: (folder: UnifiedFolder, application: ApplicationConfiguration) => void;
+  onEditApplication?: (folder: UnifiedFolder, application: ApplicationConfiguration) => void;
+  /** Shown as an app-like tile at the end of a config folder's list. */
+  onAddApplication?: (folder: UnifiedFolder) => void;
 }) => {
   // Keep rendering the last folder while the exit zoom-out runs, otherwise
   // the dialog would empty out as soon as `folder` becomes null.
@@ -400,8 +548,21 @@ const FolderDialog = ({
                 <ApplicationTile
                   key={`${application.name}-${application.url}`}
                   application={application}
+                  onEdit={
+                    editMode && onEditApplication !== undefined
+                      ? () => onEditApplication(displayedFolder, application)
+                      : undefined
+                  }
+                  onDelete={
+                    editMode && onDeleteApplication !== undefined
+                      ? () => onDeleteApplication(displayedFolder, application)
+                      : undefined
+                  }
                 />
               ),
+            )}
+            {displayedFolder.builtin !== true && onAddApplication !== undefined && (
+              <AddAppTile onClick={() => onAddApplication(displayedFolder)} />
             )}
           </Box>
         </DialogContent>
@@ -466,6 +627,11 @@ interface LaunchQueueLike {
   setConsumer: (consumer: (params: { targetURL?: string }) => void) => void;
 }
 
+/** Where an edit initiated from a tile should be written back. */
+type EditingTarget =
+  | { kind: 'top'; index: number }
+  | { kind: 'folderApp'; folderName: string; application: ApplicationConfiguration };
+
 function App() {
   const [openFolder, setOpenFolder] = useState<UnifiedFolder | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(initialDrawer === 'calendar');
@@ -476,6 +642,22 @@ function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  // Speed-dial entry management: edit mode reveals per-tile delete
+  // buttons; creating goes through CreateEntryDialog.
+  const [editMode, setEditMode] = useState(false);
+  const [createKind, setCreateKind] = useState<'app' | 'folder' | null>(null);
+  /** When set, creation targets this folder (its empty-folder add tile). */
+  const [createFolderName, setCreateFolderName] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{
+    target: EditingTarget;
+    initial: CreatedEntry;
+  } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    label: string;
+    detail: string;
+    run: () => void;
+  } | null>(null);
+  const [entryActionError, setEntryActionError] = useState<string | null>(null);
 
   // `autoFocus` alone is not enough when search opens over an open folder
   // (or drawer): the field mounts and focuses during the same commit that
@@ -670,6 +852,190 @@ function App() {
     configuration.data !== undefined
       ? [...configuration.data.applications, SYSTEM_ENTRY]
       : [];
+
+  const queryClient = useQueryClient();
+
+  /**
+   * Replace the whole applications array on the server (the speed dial's
+   * create/delete operations), then refresh from the returned config.
+   * Resolves to an error message, or null on success.
+   */
+  const updateApplications = useMutation({
+    // `settings.update` takes `z.unknown()` input and validates server-side;
+    // a new folder may omit `icon` (the server schema defaults it).
+    mutationFn: (applications: ReadonlyArray<unknown>) =>
+      trpc.settings.update.mutate({ applications }),
+    onSuccess: async (result) => {
+      if (!result.ok) return;
+      queryClient.setQueryData(['configuration'], result.config);
+      await queryClient.invalidateQueries({ queryKey: ['configuration'] });
+    },
+  });
+
+  const persistApplications = async (
+    applications: ReadonlyArray<unknown>,
+  ): Promise<string | null> => {
+    setEntryActionError(null);
+    try {
+      const result = await updateApplications.mutateAsync(applications);
+      if (!result.ok) {
+        const message = Object.values(result.fieldErrors).join('\n') || 'The server rejected the change.';
+        setEntryActionError(message);
+        return message;
+      }
+      return null;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save the change.';
+      setEntryActionError(message);
+      return message;
+    }
+  };
+
+  const createEntry = async (entry: CreatedEntry): Promise<string | null> => {
+    const current: ReadonlyArray<EntryConfiguration> = configuration.data?.applications ?? [];
+    // A new folder without an icon omits the key entirely so the server
+    // schema applies its default folder icon.
+    const created: unknown = entry.type === 'app'
+      ? entry
+      : entry.icon !== undefined
+        ? { type: 'folder', name: entry.name, icon: entry.icon, applications: [] }
+        : { type: 'folder', name: entry.name, applications: [] };
+    return persistApplications([...current, created]);
+  };
+
+  /** Ask for confirmation, then run a destructive entry change. */
+  const requestDelete = (label: string, detail: string, run: () => void): void => {
+    setPendingDelete({ label, detail, run });
+  };
+
+  const confirmDelete = (): void => {
+    const pending = pendingDelete;
+    setPendingDelete(null);
+    if (pending === null) return;
+    vibrate();
+    void pending.run();
+  };
+
+  const deleteTopLevelEntry = (index: number): void => {
+    const current = configuration.data?.applications ?? [];
+    const entry = current[index];
+    if (entry === undefined) return;
+    requestDelete(
+      entry.name,
+      entry.type === 'folder'
+        ? `Delete the folder "${entry.name}" and all ${entry.applications.length} app(s) inside it?`
+        : `Delete the app "${entry.name}" from the launcher?`,
+      () => {
+        void persistApplications(current.filter((_, i) => i !== index));
+      },
+    );
+  };
+
+  const deleteFolderApplication = (folder: UnifiedFolder, application: ApplicationConfiguration): void => {
+    const current = configuration.data?.applications ?? [];
+    const folderIndex = current.findIndex(
+      (entry) => entry.type === 'folder' && entry.name === folder.name,
+    );
+    const folderEntry = folderIndex >= 0 ? current[folderIndex] : undefined;
+    if (folderEntry?.type !== 'folder') return;
+    const childIndex = folderEntry.applications.findIndex(
+      (child) => child.name === application.name && child.url === application.url,
+    );
+    if (childIndex < 0) return;
+    requestDelete(
+      application.name,
+      `Delete the app "${application.name}" from the folder "${folder.name}"?`,
+      () => {
+        const next = current.map((entry, i) =>
+          i === folderIndex && entry.type === 'folder'
+            ? { ...entry, applications: entry.applications.filter((_, j) => j !== childIndex) }
+            : entry,
+        );
+        // The open folder dialog holds a snapshot; close it so the grid
+        // re-renders from the refreshed configuration.
+        setOpenFolder(null);
+        void persistApplications(next);
+      },
+    );
+  };
+
+  const startEditTopLevel = (index: number): void => {
+    const entry = (configuration.data?.applications ?? [])[index];
+    if (entry === undefined) return;
+    const initial: CreatedEntry = entry.type === 'folder'
+      ? { type: 'folder', name: entry.name, icon: entry.icon }
+      : { type: 'app', name: entry.name, icon: entry.icon, url: entry.url };
+    setEditing({ target: { kind: 'top', index }, initial });
+  };
+
+  const startEditFolderApplication = (
+    folder: UnifiedFolder,
+    application: ApplicationConfiguration,
+  ): void => {
+    setEditing({
+      target: { kind: 'folderApp', folderName: folder.name, application },
+      initial: { type: 'app', name: application.name, icon: application.icon, url: application.url },
+    });
+  };
+
+  /** Write an edited entry back where it came from. Editing a folder
+   *  keeps its contained apps; a cleared folder icon keeps the old one. */
+  /** Create an app inside a specific folder (from its empty-folder tile). */
+  const createAppInFolder = async (folderName: string, entry: CreatedEntry): Promise<string | null> => {
+    if (entry.type !== 'app') return 'Only apps can be added to a folder.';
+    const current = configuration.data?.applications ?? [];
+    const folderIndex = current.findIndex((e) => e.type === 'folder' && e.name === folderName);
+    if (folderIndex < 0) return 'The folder could not be found.';
+    const next = current.map((e, i) =>
+      i === folderIndex && e.type === 'folder'
+        ? { ...e, applications: [...e.applications, entry] }
+        : e,
+    );
+    setOpenFolder(null);
+    return persistApplications(next);
+  };
+
+  const updateEntry = async (entry: CreatedEntry): Promise<string | null> => {
+    if (editing === null) {
+      return createFolderName !== null
+        ? createAppInFolder(createFolderName, entry)
+        : createEntry(entry);
+    }
+    const current = configuration.data?.applications ?? [];
+    const { target } = editing;
+    if (target.kind === 'top') {
+      const next = current.map((existing, i) => {
+        if (i !== target.index) return existing;
+        if (entry.type === 'app') return entry;
+        return {
+          type: 'folder' as const,
+          name: entry.name,
+          icon: entry.icon ?? (existing.type === 'folder' ? existing.icon : ''),
+          applications: existing.type === 'folder' ? existing.applications : [],
+        };
+      });
+      return persistApplications(next);
+    }
+    if (entry.type !== 'app') return 'Only app fields can be edited inside a folder.';
+    const folderIndex = current.findIndex(
+      (e) => e.type === 'folder' && e.name === target.folderName,
+    );
+    const folderEntry = folderIndex >= 0 ? current[folderIndex] : undefined;
+    if (folderEntry?.type !== 'folder') return 'The folder could not be found.';
+    const childIndex = folderEntry.applications.findIndex(
+      (child) => child.name === target.application.name && child.url === target.application.url,
+    );
+    if (childIndex < 0) return 'The app could not be found in the folder.';
+    const next = current.map((e, i) =>
+      i === folderIndex && e.type === 'folder'
+        ? { ...e, applications: e.applications.map((child, j) => (j === childIndex ? entry : child)) }
+        : e,
+    );
+    // The open folder dialog holds a snapshot; close it so the grid
+    // re-renders from the refreshed configuration.
+    setOpenFolder(null);
+    return persistApplications(next);
+  };
 
   /** Opening a built-in app always closes every drawer/dialog and the
    *  search first (normalized behavior, from folder dialog or Enter). */
@@ -996,12 +1362,31 @@ function App() {
               pb: 8,
             }}
           >
-            {filterEntries(entriesWithSystem, searchTerm).map((entry) =>
-              entry.type === 'folder' ? (
+            {filterEntries(entriesWithSystem, searchTerm).map((entry) => {
+              // Edit mode: config entries (never the System folder) get a
+              // delete button. Locate the entry in the raw configuration
+              // (search-filtered folders are clones, hence the fallback).
+              const configIndex = ((): number => {
+                const apps = configuration.data?.applications ?? [];
+                const byRef = apps.indexOf(entry as EntryConfiguration);
+                return byRef >= 0
+                  ? byRef
+                  : apps.findIndex((c) => c.name === entry.name && c.type === entry.type);
+              })();
+              const deletable = editMode && (entry.type !== 'folder' || entry.builtin !== true);
+              const onDelete = deletable && configIndex >= 0
+                ? () => deleteTopLevelEntry(configIndex)
+                : undefined;
+              const onEdit = deletable && configIndex >= 0
+                ? () => startEditTopLevel(configIndex)
+                : undefined;
+              return entry.type === 'folder' ? (
                 <FolderTile
                   key={`folder-${entry.name}`}
                   folder={entry}
                   onOpen={openFolderWithTransition}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
                   viewTransitionName={
                     openFolder?.name === entry.name
                       ? 'none'
@@ -1013,9 +1398,11 @@ function App() {
                 <ApplicationTile
                   key={`${entry.name}-${entry.url}`}
                   application={entry}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
                 />
-              ),
-            )}
+              );
+            })}
           </Box>
         )}
       </Container>
@@ -1024,7 +1411,55 @@ function App() {
         folder={openFolder}
         onClose={closeFolderWithTransition}
         onOpenBuiltin={runBuiltin}
+        editMode={editMode}
+        onDeleteApplication={deleteFolderApplication}
+        onEditApplication={startEditFolderApplication}
+        onAddApplication={(folder) => {
+          setCreateFolderName(folder.name);
+          setCreateKind('app');
+        }}
       />
+      <SpeedDialMenu
+        editMode={editMode}
+        onAddApp={() => setCreateKind('app')}
+        onAddFolder={() => setCreateKind('folder')}
+        onStartEdit={() => setEditMode(true)}
+        onStopEdit={() => setEditMode(false)}
+      />
+      <CreateEntryDialog
+        kind={createKind ?? editing?.initial.type ?? null}
+        initial={editing?.initial ?? null}
+        onClose={() => { setCreateKind(null); setCreateFolderName(null); setEditing(null); }}
+        onSubmit={updateEntry}
+      />
+      <Dialog open={pendingDelete !== null} onClose={() => setPendingDelete(null)}>
+        <DialogTitle>Delete {pendingDelete?.label}</DialogTitle>
+        <DialogContent>
+          <Typography>{pendingDelete?.detail}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button startIcon={<Close />} onClick={() => setPendingDelete(null)}>Cancel</Button>
+          <Button color="error" variant="contained" startIcon={<Delete />} onClick={confirmDelete}>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+      {entryActionError !== null && (
+        <Alert
+          severity="error"
+          onClose={() => setEntryActionError(null)}
+          sx={{
+            position: 'fixed',
+            left: 16,
+            bottom: 16,
+            zIndex: 1200,
+            maxWidth: 360,
+            whiteSpace: 'pre-wrap',
+          }}
+        >
+          {entryActionError}
+        </Alert>
+      )}
       <CalendarDrawer open={calendarOpen} onClose={() => setCalendarOpen(false)} />
       <CalculatorDrawer open={calculatorOpen} onClose={() => setCalculatorOpen(false)} />
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />

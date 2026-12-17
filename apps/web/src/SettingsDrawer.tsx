@@ -3,8 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
-  Card,
-  CardContent,
   Divider,
   Drawer,
   IconButton,
@@ -36,21 +34,13 @@ interface ClockDraft {
   timeZone: string;
 }
 
-interface AppDraft {
-  name: string;
-  icon: string;
-  url: string;
-}
-
-type EntryDraft =
-  | ({ kind: 'app' } & AppDraft)
-  | { kind: 'folder'; name: string; icon: string; apps: Array<AppDraft> };
-
 /**
  * Live settings editor (right drawer). Edits search engine, background,
  * weather locations and world clocks, then persists them to config.json
- * via the server (`settings.update`). Authentication settings are
- * deliberately not editable here — they can only be changed on the server.
+ * via the server (`settings.update`). Apps and folders are managed from
+ * the launcher grid itself (speed dial), not here. Authentication
+ * settings are deliberately not editable here — they can only be
+ * changed on the server.
  */
 const SettingsDrawer = ({
   open,
@@ -72,7 +62,6 @@ const SettingsDrawer = ({
   const [blur, setBlur] = useState(false);
   const [locations, setLocations] = useState<Array<LocationDraft>>([]);
   const [clocks, setClocks] = useState<Array<ClockDraft>>([]);
-  const [entries, setEntries] = useState<Array<EntryDraft>>([]);
   const [saved, setSaved] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<SettingsFieldErrors>({});
 
@@ -86,16 +75,6 @@ const SettingsDrawer = ({
     index: number,
     field: 'name' | 'timeZone',
   ): string | undefined => fieldErrors[`clocks.${index}.${field}`];
-  const appError = (
-    index: number,
-    field: 'name' | 'icon' | 'url',
-  ): string | undefined => fieldErrors[`applications.${index}.${field}`];
-  const folderAppError = (
-    folderIndex: number,
-    appIndex: number,
-    field: 'name' | 'icon' | 'url',
-  ): string | undefined =>
-    fieldErrors[`applications.${folderIndex}.applications.${appIndex}.${field}`];
   const clearFieldError = (field: SettingsField): void =>
     setFieldErrors((previous) => {
       if (previous[field] === undefined) return previous;
@@ -126,18 +105,6 @@ const SettingsDrawer = ({
         })),
       );
       setClocks(settings.clocks.map((clock) => ({ ...clock })));
-      setEntries(
-        data.applications.map((entry) =>
-          entry.type === 'folder'
-            ? {
-                kind: 'folder' as const,
-                name: entry.name,
-                icon: entry.icon,
-                apps: entry.applications.map((application) => ({ ...application })),
-              }
-            : { kind: 'app' as const, ...entry },
-        ),
-      );
       setSaved(false);
       setFieldErrors({});
     }
@@ -149,10 +116,6 @@ const SettingsDrawer = ({
       background: { image: string | null; blur: boolean };
       weather: Array<{ label: string; latitude: number; longitude: number }>;
       clocks: Array<{ name: string; timeZone: string }>;
-      applications: Array<
-        | ({ type: 'app' } & AppDraft)
-        | { type: 'folder'; name: string; icon: string; applications: Array<AppDraft> }
-      >;
     }) => trpc.settings.update.mutate(input),
     onSuccess: async (result) => {
       if (!result.ok) {
@@ -200,26 +163,7 @@ const SettingsDrawer = ({
         name: entry.name.trim(),
         timeZone: entry.timeZone.trim(),
       })),
-      applications: entries.map((entry) =>
-        entry.kind === 'folder'
-          ? {
-              type: 'folder' as const,
-              name: entry.name.trim(),
-              icon: entry.icon.trim(),
-              applications: entry.apps.map((application) => ({
-                type: 'app' as const,
-                name: application.name.trim(),
-                icon: application.icon.trim(),
-                url: application.url.trim(),
-              })),
-            }
-          : {
-              type: 'app' as const,
-              name: entry.name.trim(),
-              icon: entry.icon.trim(),
-              url: entry.url.trim(),
-            },
-      ),
+      // No `applications`: apps/folders are managed via the speed dial.
     });
   };
 
@@ -409,194 +353,6 @@ const SettingsDrawer = ({
                 >
                   Add clock
                 </Button>
-              </Stack>
-
-              <Divider textAlign="center">
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  Applications
-                </Typography>
-              </Divider>
-              <Stack spacing={3}>
-                {entries.map((entry, index) =>
-                  entry.kind === 'app' ? (
-                    <Card key={index} variant="outlined" sx={{ borderRadius: 2 }}>
-                      <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                    <Stack spacing={3}>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                        <TextField
-                          label="Name"
-                          error={appError(index, 'name') !== undefined}
-                          helperText={appError(index, 'name')}
-                          value={entry.name}
-                          onChange={(event) => {
-                            setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'app' ? { ...e, name: event.target.value } : e));
-                            clearFieldError(`applications.${index}.name`);
-                          }}
-                          size="small"
-                          sx={{ flexGrow: 1 }}
-                        />
-                        <IconButton
-                          size="small"
-                          aria-label="Remove app"
-                          onClick={() => setEntries((prev) => prev.filter((_, i) => i !== index))}
-                        >
-                          <Delete fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                      <TextField
-                        label="Icon URL"
-                        error={appError(index, 'icon') !== undefined}
-                        helperText={appError(index, 'icon')}
-                        value={entry.icon}
-                        onChange={(event) => {
-                          setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'app' ? { ...e, icon: event.target.value } : e));
-                          clearFieldError(`applications.${index}.icon`);
-                        }}
-                        size="small"
-                        fullWidth
-                      />
-                      <TextField
-                        label="URL"
-                        error={appError(index, 'url') !== undefined}
-                        helperText={appError(index, 'url')}
-                        value={entry.url}
-                        onChange={(event) => {
-                          setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'app' ? { ...e, url: event.target.value } : e));
-                          clearFieldError(`applications.${index}.url`);
-                        }}
-                        size="small"
-                        fullWidth
-                      />
-                    </Stack>
-                      </CardContent>
-                    </Card>
-                  ) : (
-                    <Stack key={index} spacing={3}>
-                      <Divider textAlign="center">
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                          {entry.name.trim() !== '' ? entry.name : 'Folder'}
-                        </Typography>
-                      </Divider>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                        <TextField
-                          label="Folder name"
-                          error={appError(index, 'name') !== undefined}
-                          helperText={appError(index, 'name')}
-                          value={entry.name}
-                          onChange={(event) => {
-                            setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'folder' ? { ...e, name: event.target.value } : e));
-                            clearFieldError(`applications.${index}.name`);
-                          }}
-                          size="small"
-                          sx={{ flexGrow: 1 }}
-                        />
-                        <IconButton
-                          size="small"
-                          aria-label="Remove folder"
-                          onClick={() => setEntries((prev) => prev.filter((_, i) => i !== index))}
-                        >
-                          <Delete fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                      <TextField
-                        label="Folder icon URL"
-                        error={appError(index, 'icon') !== undefined}
-                        helperText={appError(index, 'icon')}
-                        value={entry.icon}
-                        onChange={(event) => {
-                          setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'folder' ? { ...e, icon: event.target.value } : e));
-                          clearFieldError(`applications.${index}.icon`);
-                        }}
-                        size="small"
-                        fullWidth
-                      />
-                      {entry.apps.map((application, appIndex) => (
-                        <Card key={appIndex} variant="outlined" sx={{ borderRadius: 2 }}>
-                          <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                        <Stack spacing={3}>
-                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                            <TextField
-                              label="Name"
-                              error={folderAppError(index, appIndex, 'name') !== undefined}
-                              helperText={folderAppError(index, appIndex, 'name')}
-                              value={application.name}
-                              onChange={(event) => {
-                                setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'folder' ? { ...e, apps: e.apps.map((a, j) => j === appIndex ? { ...a, name: event.target.value } : a) } : e));
-                                clearFieldError(`applications.${index}.applications.${appIndex}.name`);
-                              }}
-                              size="small"
-                              sx={{ flexGrow: 1 }}
-                            />
-                            <IconButton
-                              size="small"
-                              aria-label="Remove app from folder"
-                              onClick={() => setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'folder' ? { ...e, apps: e.apps.filter((_, j) => j !== appIndex) } : e))}
-                            >
-                              <Delete fontSize="small" />
-                            </IconButton>
-                          </Stack>
-                          <TextField
-                            label="Icon URL"
-                            error={folderAppError(index, appIndex, 'icon') !== undefined}
-                            helperText={folderAppError(index, appIndex, 'icon')}
-                            value={application.icon}
-                            onChange={(event) => {
-                              setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'folder' ? { ...e, apps: e.apps.map((a, j) => j === appIndex ? { ...a, icon: event.target.value } : a) } : e));
-                              clearFieldError(`applications.${index}.applications.${appIndex}.icon`);
-                            }}
-                            size="small"
-                            fullWidth
-                          />
-                          <TextField
-                            label="URL"
-                            error={folderAppError(index, appIndex, 'url') !== undefined}
-                            helperText={folderAppError(index, appIndex, 'url')}
-                            value={application.url}
-                            onChange={(event) => {
-                              setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'folder' ? { ...e, apps: e.apps.map((a, j) => j === appIndex ? { ...a, url: event.target.value } : a) } : e));
-                              clearFieldError(`applications.${index}.applications.${appIndex}.url`);
-                            }}
-                            size="small"
-                            fullWidth
-                          />
-                        </Stack>
-                          </CardContent>
-                        </Card>
-                      ))}
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<Add />}
-                        onClick={() => setEntries((prev) => prev.map((e, i) => i === index && e.kind === 'folder' ? { ...e, apps: [...e.apps, { name: '', icon: '', url: '' }] } : e))}
-                      >
-                        Add app in folder
-                      </Button>
-                    </Stack>
-                  ),
-                )}
-                <Stack direction="row" spacing={1}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<Add />}
-                    onClick={() => setEntries((prev) => [...prev, { kind: 'app', name: '', icon: '', url: '' }])}
-                    sx={{ flexGrow: 1 }}
-                  >
-                    Add app
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<Add />}
-                    onClick={() => setEntries((prev) => [...prev, { kind: 'folder', name: '', icon: '', apps: [] }])}
-                    sx={{ flexGrow: 1 }}
-                  >
-                    Add folder
-                  </Button>
-                </Stack>
-                {fieldError('applications') !== undefined && (
-                  <Alert severity="error">{fieldError('applications')}</Alert>
-                )}
               </Stack>
 
               <Divider />
