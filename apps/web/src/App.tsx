@@ -773,13 +773,7 @@ function App() {
         onOpenClocks={() => setClocksOpen(true)}
       />
       <CalendarDrawer open={calendarOpen} onClose={() => setCalendarOpen(false)} />
-      <SettingsDrawer
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onOpenWeather={() => setWeatherOpen(true)}
-        onOpenCalendar={() => setCalendarOpen(true)}
-        onOpenClocks={() => setClocksOpen(true)}
-      />
+      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <WorldClocksDrawer
         open={clocksOpen}
         onClose={() => setClocksOpen(false)}
