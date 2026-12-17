@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   Drawer,
+  FormControlLabel,
   Stack,
   Switch,
   TextField,
@@ -127,25 +128,6 @@ const SettingsDrawer = ({
       aria-label="Settings"
     >
       <Stack key={mountKey} sx={{ height: '100%' }}>
-        <Stack
-          direction="row"
-          sx={{
-            alignItems: 'center',
-            px: 2,
-            py: 1,
-            borderBottom: 1,
-            borderColor: 'divider',
-            bgcolor: 'background.paper',
-          }}
-        >
-          <Typography variant="h6" component="h2" sx={{ flexGrow: 1, fontFamily: '"JetBrains Mono", monospace' }}>
-            Settings
-          </Typography>
-          <IconButton onClick={() => { vibrate(); onClose(); }} aria-label="Close settings">
-            <Close />
-          </IconButton>
-        </Stack>
-
         <Stack spacing={3} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
           {configuration.isPending ? (
             <Typography color="text.secondary">Loading settings…</Typography>
@@ -153,14 +135,13 @@ const SettingsDrawer = ({
             <Alert severity="error">Could not load the current settings.</Alert>
           ) : (
             <>
-              <Divider textAlign="center">
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Search engine</Typography>
-              </Divider>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Search engine</Typography>
               <Stack spacing={3}>
                 <TextField
                   label="Search URL template"
+                  placeholder="https://duckduckgo.com/?q={query}"
                   error={fieldError('searchEngine') !== undefined}
-                  helperText={fieldError('searchEngine') ?? 'Use {query} as the placeholder, e.g. https://www.google.com/search?q={query}'}
+                  helperText={fieldError('searchEngine') ?? 'Use {query} as the placeholder'}
                   value={searchEngine}
                   onChange={(event) => { setSearchEngine(event.target.value); clearFieldError('searchEngine'); }}
                   fullWidth
@@ -168,12 +149,11 @@ const SettingsDrawer = ({
                 />
               </Stack>
 
-              <Divider textAlign="center">
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Background</Typography>
-              </Divider>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Background</Typography>
               <Stack spacing={3}>
                 <TextField
                   label="Background image URL"
+                  placeholder="https://images.unsplash.com/photo-…"
                   error={fieldError('background.image') !== undefined}
                   helperText={fieldError('background.image') ?? 'Leave empty for a random Unsplash mountain photo'}
                   value={backgroundImage}
@@ -181,14 +161,18 @@ const SettingsDrawer = ({
                   fullWidth
                   size="small"
                 />
-                <Stack direction="row" sx={{ alignItems: 'center' }}>
-                  <Typography sx={{ flexGrow: 1 }}>Blur background</Typography>
-                  <Switch
-                    checked={blur}
-                    onChange={(event) => { setBlur(event.target.checked); clearFieldError('background.blur'); }}
-                    aria-label="Blur background"
-                  />
-                </Stack>
+                <FormControlLabel
+                  labelPlacement="start"
+                  label="Blur background"
+                  slotProps={{ typography: { variant: 'body1' } }}
+                  sx={{ justifyContent: 'space-between', width: '100%', mx: 0 }}
+                  control={(
+                    <Switch
+                      checked={blur}
+                      onChange={(event) => { setBlur(event.target.checked); clearFieldError('background.blur'); }}
+                    />
+                  )}
+                />
                 {fieldError('background.blur') !== undefined && (
                   <Typography variant="caption" color="error">
                     {fieldError('background.blur')}
