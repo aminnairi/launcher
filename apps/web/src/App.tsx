@@ -818,15 +818,33 @@ function App() {
             closeAllDrawers();
             if (!wasOpen) setSettingsOpen(true);
           });
+        } else if (key === 'e') {
+          // Toggle edit mode (speed dial's third action); Esc also exits it.
+          setEditMode((previous) => !previous);
+        } else if (key === 'a' && createKind === null && editing === null && pendingDelete === null) {
+          // Quick-add via the speed dial's first action. Prevent the
+          // default insertion, or the "a" lands in the dialog's
+          // autofocused Title field.
+          event.preventDefault();
+          setCreateKind('app');
+        } else if (key === 'f' && createKind === null && editing === null && pendingDelete === null) {
+          // Quick-add via the speed dial's second action (folder); same
+          // preventDefault reasoning as for "a" above.
+          event.preventDefault();
+          setCreateKind('folder');
         }
       }
-      if (event.key === 'Escape' && searchOpen) {
-        closeSearch();
+      if (event.key === 'Escape') {
+        if (searchOpen) {
+          closeSearch();
+        } else if (editMode) {
+          setEditMode(false);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, weatherOpen, calendarOpen, calculatorOpen, clocksOpen, settingsOpen]);
+  }, [searchOpen, editMode, createKind, editing, pendingDelete, weatherOpen, calendarOpen, calculatorOpen, clocksOpen, settingsOpen]);
 
   const configuration = useQuery({
     queryKey: ['configuration'],
