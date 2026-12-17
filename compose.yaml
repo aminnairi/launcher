@@ -1,5 +1,7 @@
 services:
   node:
+    container_name: launcher
+    restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile
