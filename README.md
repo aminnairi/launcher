@@ -78,7 +78,7 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
   "settings": {
     "searchEngine": "https://duckduckgo.com/?q={query}",
     "background": {
-      // image omitted → random Unsplash mountain
+      "image": "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=80",
       "blur": true
     },
     "weather": [
