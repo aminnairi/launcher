@@ -262,6 +262,21 @@ const WeatherLocationSection = ({
   );
 };
 
+/** Summarizing icon + temperature for one location (top bar). */
+const WeatherIndicator = ({ location }: { location: WeatherLocation }) => {
+  const { data } = useWeatherData(location);
+  if (data === undefined) return <CircularProgress size={18} />;
+  const info = weatherInfo(data.current.code, data.current.isDay);
+  return (
+    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+      {createElement(info.Icon, { fontSize: 'medium' })}
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {round(data.current.temperature)}°
+      </Typography>
+    </Stack>
+  );
+};
+
 /**
  * Weather indicator in the app bar plus a right-hand drawer with one
  * collapsible section per configured location. The indicator summarizes
@@ -312,37 +327,20 @@ const WeatherWidget = ({
   const effectiveLocations: ReadonlyArray<WeatherLocation> =
     currentPosition !== undefined ? [currentPosition, ...locations] : locations;
   const primary = effectiveLocations[0];
-  const { data: primaryData } = useWeatherData(
-    primary ?? { latitude: 48.8566, longitude: 2.3522 },
-  );
-  const info = primaryData !== undefined
-    ? weatherInfo(primaryData.current.code, primaryData.current.isDay)
-    : undefined;
-  const summary =
-    primaryData !== undefined && info !== undefined
-      ? `${primary?.label ?? 'Weather'}: ${round(primaryData.current.temperature)}° — ${info.label}`
-      : 'Weather unavailable';
 
   return (
     <>
-      <Tooltip title={`${summary} (W)`} placement="bottom" arrow>
+      <Tooltip title="Weather (W)" placement="bottom" arrow>
         <ButtonBase
           onClick={() => { vibrate(); setOpen(true); }}
-          aria-label={`${summary}. Open weather details`}
+          aria-label="Open weather details (W)"
           sx={{ borderRadius: 2, px: 1, py: 0.5 }}
         >
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            {primaryData !== undefined && info !== undefined ? (
-              <>
-                {createElement(info.Icon, { fontSize: 'medium' })}
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {round(primaryData.current.temperature)}°
-                </Typography>
-              </>
-            ) : (
-              <CircularProgress size={18} />
-            )}
-          </Stack>
+          {primary !== undefined ? (
+            <WeatherIndicator location={primary} />
+          ) : (
+            <CircularProgress size={18} />
+          )}
         </ButtonBase>
       </Tooltip>
 
