@@ -120,14 +120,14 @@ docker push ghcr.io/aminnairi/launcher:0.1.0
 
 Defined in `apps/server/src/config.ts` (Zod, strict):
 
-- `settings.searchEngine` — URL template containing `{query}` (default Google)
-- `settings.background` — `{ image?: url, blur: boolean = false }`; omitted
+- `settings.searchEngine` — URL template containing `{query}`
+- `settings.background` — `{ image?: url, blur: boolean }`; omitted
   image ⇒ random Unsplash mountain chosen client-side per load
-- `settings.weather` — one location object or an array of them (normalized to an array): `{ latitude ∈ [-90,90] = 48.8566, longitude ∈ [-180,180] = 2.3522, label? }`
+- `settings.weather` — one location object or an array of them (normalized to an array): `{ latitude ∈ [-90,90], longitude ∈ [-180,180], label }` (all required; no defaults anywhere in settings)
   (Open-Meteo; browser geolocation overrides when granted, settings are the fallback)
-- `settings.clocks[]` — `{ name, timeZone (IANA) }`, default Paris/Tokyo/Tunisia;
-  clocks are settings-defined only (no UI for adding)
-- `settings.oidc?` — `{ issuer: url, redirectUri: url (verbatim, protocol included), clientId, clientSecret?, scope = "openid profile email", label = "Sign in" }`
+- `settings.clocks[]` — `{ name, timeZone (IANA) }` (required, explicit in
+  config); clocks are settings-defined only (no UI for adding in the drawer)
+- `settings.auth?` — discriminated union: `{ type: "oidc", issuer, redirectUri (verbatim, protocol included), clientId, clientSecret?, scope, label }` or `{ type: "local", email, password }` (legacy `settings.oidc` normalized to the oidc variant; `OIDC_*` env vars override). Secrets/passwords are stripped from the client-facing configuration. The in-app Settings screen (`settings.update` mutation, strict input schema without auth fields) can live-edit search/background/weather/clocks/applications (apps and one-level folders, with per-field errors) and persists them to `config.json`, but can never change authentication
 - `applications[]` — union of app `{ type: "app" (default), name, icon: url, url }`
   and folder `{ type: "folder", name, icon: url = default favicon, applications: app[] }`
 
