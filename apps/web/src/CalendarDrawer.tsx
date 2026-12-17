@@ -6,6 +6,7 @@ import Close from '@mui/icons-material/Close';
 import TodayIcon from '@mui/icons-material/Today';
 import dayjs from 'dayjs';
 import { vibrate } from './vibrate.ts';
+import { useRemountOnOpen } from './useRemountOnOpen.ts';
 
 /** Lazily-loadable dayjs locale modules (one chunk per language). */
 const dayjsLocaleLoaders = import.meta.glob(
@@ -31,6 +32,7 @@ const CalendarDrawer = ({
   open: boolean;
   onClose: () => void;
 }) => {
+  const mountKey = useRemountOnOpen(open);
   const [locale, setLocale] = useState('en');
   const [value, setValue] = useState(dayjs());
 
@@ -68,7 +70,7 @@ const CalendarDrawer = ({
       }}
       aria-label="Calendar"
     >
-      <Stack sx={{ alignItems: 'center', py: 2, px: 1 }} spacing={1}>
+      <Stack key={mountKey} sx={{ alignItems: 'center', py: 2, px: 1 }} spacing={1}>
         <Stack
           direction="row"
           sx={{ width: '100%', maxWidth: 360, alignItems: 'center', px: 1 }}

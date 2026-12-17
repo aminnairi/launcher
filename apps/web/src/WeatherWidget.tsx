@@ -26,6 +26,7 @@ import {
   type WeatherData,
 } from './weather.ts';
 import { vibrate } from './vibrate.ts';
+import { useRemountOnOpen } from './useRemountOnOpen.ts';
 
 const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -297,9 +298,15 @@ const WeatherWidget = ({
     setInternalOpen(next);
     onOpenChange?.(next);
   };
+  const mountKey = useRemountOnOpen(open);
   const [currentPosition, setCurrentPosition] = useState<WeatherLocation | undefined>(undefined);
   // Only one city section open at a time (index into effectiveLocations).
   const [expandedIndex, setExpandedIndex] = useState(0);
+  const [wasOpenForReset, setWasOpenForReset] = useState(false);
+  if (open !== wasOpenForReset) {
+    setWasOpenForReset(open);
+    if (open) setExpandedIndex(0);
+  }
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return undefined;
@@ -356,7 +363,7 @@ const WeatherWidget = ({
         }}
         aria-label="Weather details"
       >
-        <Stack sx={{ height: '100%' }}>
+        <Stack key={mountKey} sx={{ height: '100%' }}>
           {/* Fixed top bar: simply "Weather" */}
           <Stack
             direction="row"

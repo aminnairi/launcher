@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Divider, Drawer, IconButton, Stack, Typography } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import { vibrate } from './vibrate.ts';
+import { useRemountOnOpen } from './useRemountOnOpen.ts';
 
 export interface WorldClock {
   name: string;
@@ -55,6 +56,7 @@ const WorldClocksDrawer = ({
   onClose: () => void;
   clocks: ReadonlyArray<WorldClock>;
 }) => {
+  const mountKey = useRemountOnOpen(open);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -76,7 +78,7 @@ const WorldClocksDrawer = ({
       }}
       aria-label="World clocks"
     >
-      <Stack sx={{ p: 2, height: '100%' }} spacing={2}>
+      <Stack key={mountKey} sx={{ p: 2, height: '100%' }} spacing={2}>
         <Stack direction="row" sx={{ alignItems: 'center' }}>
           <Typography variant="h6" component="h2" sx={{ flexGrow: 1, fontFamily: '"JetBrains Mono", monospace' }}>
             World clocks
