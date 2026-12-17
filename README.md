@@ -172,6 +172,7 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | `W` | Toggle weather drawer |
 | `C` / `D` | Toggle calendar drawer |
 | `H` | Toggle world-clocks drawer |
+| `S` | Toggle settings drawer |
 
 ## 🔒 Sign-in (OIDC, optional)
 
