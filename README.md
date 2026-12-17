@@ -15,6 +15,7 @@
 
 - **Mobile-style launcher grid** — apps as rounded-square tiles (real icon URLs), 4 columns × N rows, with haptic feedback on tap
 - **Folders** — group apps into a folder tile (mini 2×2 preview); opens with a zoom animation over a blurred backdrop (one nesting level)
+- **Speed dial** — bottom-right `+` button to add a new app or folder (dialog form, saved to the server), or enter edit mode: every app/folder (also inside folders) gets edit/delete buttons (delete asks for confirmation), and the dial becomes a red ✕ — or press `Esc` — to stop editing. Tile titles sit above their icons
 - **Live top bar** — localized clock (click → world-clock drawer), short date (click → calendar drawer), weather, online/battery status, dark/light theme
 - **Weather** — current position (fallback: configured location), condition icon + temperature, right drawer with feels-like, humidity, wind, precipitation, hourly **rain forecast** and 7-day forecast
 - **World clocks** — defined in settings; click the hours to open the left drawer (Paris, Tokyo, Tunisia, …)
@@ -153,7 +154,7 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 | `settings.weather[]` | Weather locations (`latitude`/`longitude`/`label`), shown as collapsibles in the weather drawer — a single object also works (browser geolocation is prepended when granted) |
 | `settings.clocks[]` | World clocks shown in the clocks drawer (`name` + IANA `timeZone`) |
 | `settings.auth` | `"oidc"` registration (register `<origin>/auth/callback` with your provider) or `"local"` with `email` + `password`; omit both to disable login. Legacy `settings.oidc` still works |
-| System folder | Always-present **System** folder tile containing the **Settings**, **Weather**, **Calendar**, **Clocks** and **Calculator** system apps; opening Settings shows the live settings editor (search engine, background, weather locations, clocks, and the apps/folders themselves) that writes back to `config.json` on save and **cannot** change authentication |
+| System folder | Always-present **System** folder tile containing the **Settings**, **Weather**, **Calendar**, **Clocks** and **Calculator** system apps; opening Settings shows the live settings editor (search engine, background, weather locations, clocks) that writes back to `config.json` on save and **cannot** change authentication. Apps and folders are managed with the speed dial (bottom-right): **New app** / **New folder** open a creation dialog, and **Edit mode** reveals a delete button under every app/folder (including inside folders, with confirmation); the red ✕ stops edit mode |
 
 The file is validated on the server: if it doesn't match the expected shape, the error banner in the app (and the server log) explains exactly what's wrong — fix the file and reload, no restart needed.
 
@@ -171,6 +172,9 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |
 | `W` | Toggle weather drawer |
+| `A` | New app (creation dialog, like the speed dial) |
+| `F` | New folder (creation dialog, like the speed dial) |
+| `E` | Toggle edit mode (per-tile edit/delete buttons; `Esc` also exits) |
 | `C` | Toggle calculator drawer (system app) |
 | `D` | Toggle calendar drawer (system app) |
 | `?drawer=weather\|calendar\|clocks\|calculator` URL | Open that drawer on load (also the targets of the installed PWA's long-press shortcuts); the parameter is kept in sync as drawers open/close |
