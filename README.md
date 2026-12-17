@@ -107,8 +107,9 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
         "timeZone": "Africa/Tunis"
       }
     ],
-    "oidc": {
-      // optional — omit to disable login
+    "auth": {
+      // optional — omit to disable login; "oidc" (below) or "local" (email/password)
+      "type": "oidc",
       "issuer": "https://accounts.google.com",
       "redirectUri": "http://localhost:8000/auth/callback",
       "clientId": "…",
@@ -145,12 +146,13 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 | `… .icon` | Absolute `http(s)` **URL of the real icon image** |
 | `… .url` | Absolute `http(s)` URL opened on click (apps only) |
 | `… .type: "folder"` | Folder grouping nested `applications` (apps only inside) |
-| `settings.searchEngine` | URL template with `{query}` opened on Enter when nothing matches (default Google) |
+| `settings.searchEngine` | URL template with `{query}` opened on Enter when nothing matches |
 | `settings.background.image` | Optional background image URL (default: random Unsplash mountain) |
-| `settings.background.blur` | Blur the background (`true`/`false`, default `false`) |
+| `settings.background.blur` | Blur the background (`true`/`false` ) |
 | `settings.weather[]` | Weather locations (`latitude`/`longitude`/`label`), shown as collapsibles in the weather drawer — a single object also works (browser geolocation is prepended when granted) |
 | `settings.clocks[]` | World clocks shown in the clocks drawer (`name` + IANA `timeZone`) |
-| `settings.oidc.*` | OIDC registration; register `<origin>/auth/callback` with your provider |
+| `settings.auth` | `"oidc"` registration (register `<origin>/auth/callback` with your provider) or `"local"` with `email` + `password`; omit both to disable login. Legacy `settings.oidc` still works |
+| System folder | Always-present **System** folder tile containing the **Settings** app; opening it shows the live settings editor (search engine, background, weather locations, clocks, and the apps/folders themselves) that writes back to `config.json` on save and **cannot** change authentication |
 
 The file is validated on the server: if it doesn't match the expected shape, the error banner in the app (and the server log) explains exactly what's wrong — fix the file and reload, no restart needed.
 
@@ -173,7 +175,7 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 
 ## 🔒 Sign-in (OIDC, optional)
 
-If `settings.oidc` is configured, Launcher shows a login page instead of the apps and sign-in runs entirely on the server (Authorization Code + PKCE, httpOnly session cookie — your client secret never reaches the browser). Register `<your-origin>/auth/callback` as a redirect URI with your provider. Omit `settings.oidc` and no login is required. For quick local testing you can point it at [oidcmock.dev](https://oidcmock.dev).
+If an auth method is configured (`settings.auth` — or legacy `settings.oidc`), Launcher shows a login page instead of the apps and sign-in runs entirely on the server (OIDC Authorization Code + PKCE, or local email/password verification; httpOnly session cookie — secrets never reach the browser). Register `<your-origin>/auth/callback` as a redirect URI with your OIDC provider. Omit auth configuration and no login is required. For quick local testing you can point OIDC at [oidcmock.dev](https://oidcmock.dev).
 
 ## ❓ Troubleshooting
 
