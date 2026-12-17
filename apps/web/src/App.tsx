@@ -408,6 +408,7 @@ function App() {
         const key = event.key.toLowerCase();
         if (event.key === '/') {
           event.preventDefault();
+          closeAllDrawers();
           setSearchOpen(true);
           return;
         }
@@ -632,7 +633,7 @@ function App() {
                 }}
               >
                 <Tooltip title="Search ( / )" placement="bottom" arrow>
-                  <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); setSearchOpen(true); }}>
+                  <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); closeAllDrawers(); setSearchOpen(true); }}>
                     <Search />
                   </IconButton>
                 </Tooltip>
