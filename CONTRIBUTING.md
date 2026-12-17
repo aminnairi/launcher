@@ -106,7 +106,8 @@ docker compose -f compose.build.yaml down
 `compose.yaml` is the end-user file: it pulls
 **`ghcr.io/aminnairi/launcher:latest`**, publishes
 port 8000, and bind-mounts `./apps/server/config.json` read-only over the
-baked-in default. Update with `docker compose pull && docker compose up -d`.
+example configuration baked into the image as the default. Update with
+`docker compose pull && docker compose up -d`.
 
 To publish a release image:
 
