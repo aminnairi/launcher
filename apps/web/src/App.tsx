@@ -27,6 +27,9 @@ import Login from '@mui/icons-material/Login';
 import WavingHand from '@mui/icons-material/WavingHand';
 import Search from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
+import CalendarMonth from '@mui/icons-material/CalendarMonth';
+import Schedule from '@mui/icons-material/Schedule';
+import WbSunny from '@mui/icons-material/WbSunny';
 import Background from './Background.tsx';
 import AuthButton, { LocalLoginForm } from './AuthButton.tsx';
 import BatteryStatus from './BatteryStatus.tsx';
@@ -207,14 +210,53 @@ const SettingsAppTile = ({ onClick }: { onClick: () => void }) => (
   </Stack>
 );
 
+const BuiltInTile = ({
+  label,
+  icon,
+  onClick,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+}) => (
+  <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
+    <ButtonBase
+      onClick={() => { vibrate(); onClick(); }}
+      aria-label={`Open ${label}`}
+      sx={(theme) => ({
+        width: '100%',
+        aspectRatio: '1',
+        borderRadius: '28%',
+        bgcolor: 'background.paper',
+        color: 'primary.main',
+        border: `1px solid ${theme.palette.divider}`,
+        boxShadow: theme.shadows[2],
+        transition: 'transform 120ms ease, box-shadow 120ms ease',
+        '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
+      })}
+    >
+      {icon}
+    </ButtonBase>
+    <Typography variant="body2" align="center" noWrap title={label} sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
+      {label}
+    </Typography>
+  </Stack>
+);
+
 const FolderDialog = ({
   folder,
   onClose,
   onOpenSettings,
+  onOpenWeather,
+  onOpenCalendar,
+  onOpenClocks,
 }: {
   folder: FolderConfiguration | null;
   onClose: () => void;
   onOpenSettings?: () => void;
+  onOpenWeather?: () => void;
+  onOpenCalendar?: () => void;
+  onOpenClocks?: () => void;
 }) => {
   // Keep rendering the last folder while the exit zoom-out runs, otherwise
   // the dialog would empty out as soon as `folder` becomes null.
@@ -259,13 +301,38 @@ const FolderDialog = ({
                 application={application}
               />
             ))}
-            {displayedFolder.name === 'System' && onOpenSettings !== undefined && (
-              <SettingsAppTile
-                onClick={() => {
-                  onClose();
-                  onOpenSettings();
-                }}
-              />
+            {displayedFolder.name === 'System' && (
+              <>
+                {onOpenSettings !== undefined && (
+                  <SettingsAppTile
+                    onClick={() => {
+                      onClose();
+                      onOpenSettings();
+                    }}
+                  />
+                )}
+                {onOpenWeather !== undefined && (
+                  <BuiltInTile
+                    label="Weather"
+                    icon={<WbSunny sx={{ fontSize: { xs: 36, sm: 48 } }} />}
+                    onClick={() => { onClose(); onOpenWeather(); }}
+                  />
+                )}
+                {onOpenCalendar !== undefined && (
+                  <BuiltInTile
+                    label="Calendar"
+                    icon={<CalendarMonth sx={{ fontSize: { xs: 36, sm: 48 } }} />}
+                    onClick={() => { onClose(); onOpenCalendar(); }}
+                  />
+                )}
+                {onOpenClocks !== undefined && (
+                  <BuiltInTile
+                    label="Clocks"
+                    icon={<Schedule sx={{ fontSize: { xs: 36, sm: 48 } }} />}
+                    onClick={() => { onClose(); onOpenClocks(); }}
+                  />
+                )}
+              </>
             )}
           </Box>
         </DialogContent>
@@ -670,7 +737,23 @@ function App() {
                     '&:hover': { transform: 'scale(1.04)', boxShadow: theme.shadows[6] },
                   })}
                 >
-                  <SettingsIcon sx={{ fontSize: { xs: 36, sm: 48 } }} />
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(2, 1fr)',
+                      gridTemplateRows: 'repeat(2, 1fr)',
+                      gap: 0.75,
+                      width: '62%',
+                      aspectRatio: '1',
+                    }}
+                  >
+                    {[
+                      <SettingsIcon key="settings" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
+                      <WbSunny key="weather" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
+                      <CalendarMonth key="calendar" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
+                      <Schedule key="clocks" sx={{ width: '100%', height: '100%', aspectRatio: '1', p: 0.75, borderRadius: '30%', bgcolor: 'action.hover', boxSizing: 'border-box' }} />,
+                    ]}
+                  </Box>
                 </ButtonBase>
                 <Typography variant="body2" align="center" noWrap title="System" sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
                   System
@@ -681,9 +764,22 @@ function App() {
         )}
       </Container>
       </Box>
-      <FolderDialog folder={openFolder} onClose={() => setOpenFolder(null)} onOpenSettings={() => setSettingsOpen(true)} />
+      <FolderDialog
+        folder={openFolder}
+        onClose={() => setOpenFolder(null)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenWeather={() => setWeatherOpen(true)}
+        onOpenCalendar={() => setCalendarOpen(true)}
+        onOpenClocks={() => setClocksOpen(true)}
+      />
       <CalendarDrawer open={calendarOpen} onClose={() => setCalendarOpen(false)} />
-      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDrawer
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onOpenWeather={() => setWeatherOpen(true)}
+        onOpenCalendar={() => setCalendarOpen(true)}
+        onOpenClocks={() => setClocksOpen(true)}
+      />
       <WorldClocksDrawer
         open={clocksOpen}
         onClose={() => setClocksOpen(false)}
