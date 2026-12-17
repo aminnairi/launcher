@@ -1,5 +1,8 @@
 import { createElement, useEffect, useState } from 'react';
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   ButtonBase,
   CircularProgress,
   Divider,
@@ -8,11 +11,10 @@ import {
   Stack,
   Tooltip,
   Typography,
-  useMediaQuery,
-  useTheme,
 } from '@mui/material';
 import Air from '@mui/icons-material/Air';
 import Close from '@mui/icons-material/Close';
+import ExpandMore from '@mui/icons-material/ExpandMore';
 import Grain from '@mui/icons-material/Grain';
 import Opacity from '@mui/icons-material/Opacity';
 import Thermostat from '@mui/icons-material/Thermostat';
@@ -27,7 +29,44 @@ import { vibrate } from './vibrate.ts';
 
 const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
+export interface WeatherLocation {
+  latitude: number;
+  longitude: number;
+  label?: string | undefined;
+}
+
 const round = (value: number): number => Math.round(value);
+const locale = (): string | undefined =>
+  typeof navigator !== 'undefined' ? navigator.language : undefined;
+
+const useWeatherData = (location: WeatherLocation): { data: WeatherData | undefined; failed: boolean } => {
+  const [data, setData] = useState<WeatherData | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    const load = async (): Promise<void> => {
+      try {
+        const fetched = await fetchWeather(location.latitude, location.longitude, controller.signal);
+        if (cancelled) return;
+        setData(fetched);
+        setFailed(false);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    };
+    void load();
+    const interval = window.setInterval(() => void load(), REFRESH_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [location.latitude, location.longitude]);
+
+  return { data, failed };
+};
 
 const DetailRow = ({
   icon,
@@ -59,43 +98,209 @@ const DetailRow = ({
   </Stack>
 );
 
+/** Current conditions + details + rain forecast + 7-day forecast for one location. */
+const WeatherDetails = ({ data }: { data: WeatherData }) => {
+  const { current } = data;
+  const info = weatherInfo(current.code, current.isDay);
+
+  return (
+    <Stack spacing={2}>
+      <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 1 }}>
+        {createElement(info.Icon, { sx: { fontSize: 56 }, color: 'primary' })}
+        <Typography variant="h3" sx={{ fontFamily: '"JetBrains Mono", monospace' }}>
+          {round(current.temperature)}°
+        </Typography>
+        <Typography variant="subtitle1">{info.label}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {new Date(current.time).toLocaleString(locale(), {
+            weekday: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </Typography>
+      </Stack>
+
+      <Divider />
+      <Stack divider={<Divider />}>
+        <DetailRow icon={<Thermostat fontSize="small" />} label="Feels like" value={`${round(current.feelsLike)}°`} />
+        <DetailRow icon={<Opacity fontSize="small" />} label="Humidity" value={`${round(current.humidity)}%`} />
+        <DetailRow
+          icon={<Air fontSize="small" />}
+          label="Wind"
+          value={`${round(current.windSpeed)} km/h ${compassPoint(current.windDirection)}`}
+        />
+        <DetailRow
+          icon={<WaterDrop fontSize="small" />}
+          label="Precipitation"
+          value={`${current.precipitation.toFixed(1)} mm`}
+        />
+      </Stack>
+
+      <Divider />
+      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+        Rain forecast — next hours
+      </Typography>
+      <Stack divider={<Divider />}>
+        {data.hourlyPrecipitation.map((hour) => (
+          <Stack key={hour.time} direction="row" spacing={1.5} sx={{ alignItems: 'center', py: 0.5 }}>
+            <Typography variant="body2" sx={{ width: 52, fontWeight: 600 }}>
+              {new Date(hour.time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
+            </Typography>
+            <WaterDrop
+              fontSize="small"
+              color={hour.amount > 0 || (hour.probability ?? 0) >= 30 ? 'info' : 'disabled'}
+            />
+            <Typography variant="body2" sx={{ flexGrow: 1 }}>
+              {hour.probability !== null ? `${round(hour.probability)}%` : '—'}
+              {hour.amount > 0 ? ` · ${hour.amount.toFixed(1)} mm` : ''}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+
+      <Divider />
+      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+        7-day forecast
+      </Typography>
+      <Stack divider={<Divider />}>
+        {data.daily.map((day) => {
+          const dayInfo = weatherInfo(day.code, true);
+          return (
+            <Stack key={day.date} direction="row" spacing={1.5} sx={{ alignItems: 'center', py: 0.75 }}>
+              <Typography variant="body2" sx={{ width: 44, fontWeight: 600 }}>
+                {new Date(`${day.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}
+              </Typography>
+              {createElement(dayInfo.Icon, { fontSize: 'small' })}
+              <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
+                {dayInfo.label}
+              </Typography>
+              {day.precipProbabilityMax !== null && (
+                <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center', color: 'info.main' }}>
+                  <Grain fontSize="small" />
+                  <Typography variant="caption">{round(day.precipProbabilityMax)}%</Typography>
+                </Stack>
+              )}
+              <Typography variant="body2" color="text.secondary">{round(day.tempMin)}°</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>{round(day.tempMax)}°</Typography>
+            </Stack>
+          );
+        })}
+      </Stack>
+    </Stack>
+  );
+};
+
+/** One collapsible city section in the weather drawer. */
+const WeatherLocationSection = ({
+  location,
+  expanded,
+  onToggle,
+}: {
+  location: WeatherLocation;
+  expanded: boolean;
+  onToggle: (expanded: boolean) => void;
+}) => {
+  const { data, failed } = useWeatherData(location);
+  const label = location.label ?? `${location.latitude.toFixed(2)}°, ${location.longitude.toFixed(2)}°`;
+
+  return (
+    <Accordion
+      expanded={expanded}
+      onChange={(_, isExpanded) => onToggle(isExpanded)}
+      disableGutters
+      sx={(theme) => {
+        // Force the same rounded form on first/middle/last entries
+        // (MUI otherwise flattens the first/last corner radii).
+        const radius = Number(theme.shape.borderRadius) * 2;
+        return {
+          borderRadius: 2,
+          overflow: 'hidden',
+          '&:before': { display: 'none' },
+          '&:first-of-type': {
+            borderTopLeftRadius: radius,
+            borderTopRightRadius: radius,
+          },
+          '&:last-of-type': {
+            borderBottomLeftRadius: radius,
+            borderBottomRightRadius: radius,
+          },
+        };
+      }}
+    >
+      <AccordionSummary expandIcon={<ExpandMore />} aria-label={`Weather in ${label}`}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexGrow: 1, minWidth: 0 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>
+            {label}
+          </Typography>
+          {data !== undefined ? (
+            <>
+              {createElement(weatherInfo(data.current.code, data.current.isDay).Icon, { fontSize: 'small' })}
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {round(data.current.temperature)}°
+              </Typography>
+            </>
+          ) : failed ? (
+            <Typography variant="body2" color="error">Unavailable</Typography>
+          ) : (
+            <CircularProgress size={16} />
+          )}
+        </Stack>
+      </AccordionSummary>
+      <AccordionDetails>
+        {failed && data === undefined ? (
+          <Typography color="text.secondary">Could not load the weather here. Check your connection.</Typography>
+        ) : data === undefined ? (
+          <Stack spacing={2} sx={{ alignItems: 'center', py: 3 }}>
+            <CircularProgress />
+            <Typography color="text.secondary">Loading weather…</Typography>
+          </Stack>
+        ) : (
+          <WeatherDetails data={data} />
+        )}
+      </AccordionDetails>
+    </Accordion>
+  );
+};
+
 /**
- * Weather indicator in the app bar: an icon summarizing current conditions
- * plus the temperature. Clicking it opens a right-hand drawer with current
- * details and the 7-day forecast (Open-Meteo API, configured location).
+ * Weather indicator in the app bar plus a right-hand drawer with one
+ * collapsible section per configured location. The indicator summarizes
+ * the first location (or the browser's current position when granted).
  */
 const WeatherWidget = ({
-  latitude,
-  longitude,
-  label,
+  locations,
+  open: openProp,
+  onOpenChange,
 }: {
-  latitude: number;
-  longitude: number;
-  label?: string;
+  locations: ReadonlyArray<WeatherLocation>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) => {
-  const [weather, setWeather] = useState<WeatherData | undefined>(undefined);
-  const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(false);
-
-  // Prefer the browser's current position; fall back to the configured
-  // location from settings when geolocation is unavailable or denied.
-  const [coords, setCoords] = useState({ latitude, longitude });
-  const [usingCurrentPosition, setUsingCurrentPosition] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = openProp ?? internalOpen;
+  const setOpen = (next: boolean): void => {
+    setInternalOpen(next);
+    onOpenChange?.(next);
+  };
+  const [currentPosition, setCurrentPosition] = useState<WeatherLocation | undefined>(undefined);
+  // Only one city section open at a time (index into effectiveLocations).
+  const [expandedIndex, setExpandedIndex] = useState(0);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return undefined;
     let cancelled = false;
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (cancelled) return;
-        setCoords({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        });
-        setUsingCurrentPosition(true);
+        if (!cancelled) {
+          setCurrentPosition({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            label: 'Current location',
+          });
+        }
       },
       () => {
-        // Permission denied/unavailable: keep the settings location.
+        // Permission denied/unavailable: keep the configured locations.
       },
       { timeout: 8000, maximumAge: 10 * 60 * 1000 },
     );
@@ -104,54 +309,34 @@ const WeatherWidget = ({
     };
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-
-    const load = async (): Promise<void> => {
-      try {
-        const data = await fetchWeather(coords.latitude, coords.longitude, controller.signal);
-        if (cancelled) return;
-        setWeather(data);
-        setFailed(false);
-      } catch {
-        if (!cancelled) setFailed(true);
-      }
-    };
-
-    void load();
-    const interval = window.setInterval(() => void load(), REFRESH_INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      controller.abort();
-      window.clearInterval(interval);
-    };
-  }, [coords.latitude, coords.longitude]);
-
-  const current = weather?.current;
-  const info = current !== undefined ? weatherInfo(current.code, current.isDay) : undefined;
-  const theme = useTheme();
-  const isXs = useMediaQuery(theme.breakpoints.down('sm'));
-  const effectiveLabel = usingCurrentPosition ? 'Current location' : label;
+  const effectiveLocations: ReadonlyArray<WeatherLocation> =
+    currentPosition !== undefined ? [currentPosition, ...locations] : locations;
+  const primary = effectiveLocations[0];
+  const { data: primaryData } = useWeatherData(
+    primary ?? { latitude: 48.8566, longitude: 2.3522 },
+  );
+  const info = primaryData !== undefined
+    ? weatherInfo(primaryData.current.code, primaryData.current.isDay)
+    : undefined;
   const summary =
-    current !== undefined && info !== undefined
-      ? `${effectiveLabel ?? 'Weather'}: ${round(current.temperature)}° — ${info.label}`
+    primaryData !== undefined && info !== undefined
+      ? `${primary?.label ?? 'Weather'}: ${round(primaryData.current.temperature)}° — ${info.label}`
       : 'Weather unavailable';
 
   return (
     <>
-      <Tooltip title={failed ? 'Weather unavailable' : summary} placement="bottom" arrow>
+      <Tooltip title={`${summary} (W)`} placement="bottom" arrow>
         <ButtonBase
           onClick={() => { vibrate(); setOpen(true); }}
           aria-label={`${summary}. Open weather details`}
           sx={{ borderRadius: 2, px: 1, py: 0.5 }}
         >
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            {current !== undefined && info !== undefined ? (
+            {primaryData !== undefined && info !== undefined ? (
               <>
-                {!isXs && createElement(info.Icon, { fontSize: 'medium' })}
+                {createElement(info.Icon, { fontSize: 'medium' })}
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {round(current.temperature)}°
+                  {round(primaryData.current.temperature)}°
                 </Typography>
               </>
             ) : (
@@ -169,12 +354,12 @@ const WeatherWidget = ({
           backdrop: {
             sx: { backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' },
           },
-          paper: { sx: { width: { xs: '85vw', sm: 360 }, bgcolor: 'background.paper' } },
+          paper: { sx: { width: { xs: '85vw', sm: 380 }, bgcolor: 'background.paper' } },
         }}
         aria-label="Weather details"
       >
         <Stack sx={{ height: '100%' }}>
-          {/* Fixed top bar: only the location name, stays put while content scrolls */}
+          {/* Fixed top bar: simply "Weather" */}
           <Stack
             direction="row"
             sx={{
@@ -187,133 +372,30 @@ const WeatherWidget = ({
             }}
           >
             <Typography variant="h6" component="h2" sx={{ flexGrow: 1, fontFamily: '"JetBrains Mono", monospace' }}>
-              {effectiveLabel ?? `${coords.latitude.toFixed(2)}°, ${coords.longitude.toFixed(2)}°`}
+              Weather
             </Typography>
             <IconButton onClick={() => { vibrate(); setOpen(false); }} aria-label="Close weather">
               <Close />
             </IconButton>
           </Stack>
 
-          <Stack spacing={2} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
-
-          {weather === undefined ? (
-            <Stack spacing={2} sx={{ alignItems: 'center', py: 6 }}>
-              <CircularProgress />
+          <Stack spacing={1.5} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
+            {effectiveLocations.map((location, index) => (
+              <WeatherLocationSection
+                key={`${location.label ?? 'loc'}-${location.latitude}-${location.longitude}`}
+                location={location}
+                expanded={expandedIndex === index}
+                onToggle={(isExpanded) =>
+                  setExpandedIndex(isExpanded ? index : -1)
+                }
+              />
+            ))}
+            {effectiveLocations.length === 0 && (
               <Typography color="text.secondary">
-                {failed ? 'Could not load the weather. Check your connection.' : 'Loading weather…'}
+                No weather locations configured. Add some under{' '}
+                <code>settings.weather</code> in the configuration file.
               </Typography>
-            </Stack>
-          ) : (
-            <>
-              <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 1 }}>
-                {createElement(weatherInfo(current?.code ?? 0, current?.isDay ?? true).Icon, {
-                  sx: { fontSize: 56 },
-                  color: 'primary',
-                })}
-                <Typography variant="h3" sx={{ fontFamily: '"JetBrains Mono", monospace' }}>
-                  {round(current?.temperature ?? 0)}°
-                </Typography>
-                <Typography variant="subtitle1">
-                  {weatherInfo(current?.code ?? 0, current?.isDay ?? true).label}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {new Date(current?.time ?? '').toLocaleString(
-                    typeof navigator !== 'undefined' ? navigator.language : undefined,
-                    { weekday: 'short', hour: '2-digit', minute: '2-digit' },
-                  )}
-                </Typography>
-              </Stack>
-
-              <Divider />
-              <Stack divider={<Divider />}>
-                <DetailRow
-                  icon={<Thermostat fontSize="small" />}
-                  label="Feels like"
-                  value={`${round(current?.feelsLike ?? 0)}°`}
-                />
-                <DetailRow
-                  icon={<Opacity fontSize="small" />}
-                  label="Humidity"
-                  value={`${round(current?.humidity ?? 0)}%`}
-                />
-                <DetailRow
-                  icon={<Air fontSize="small" />}
-                  label="Wind"
-                  value={`${round(current?.windSpeed ?? 0)} km/h ${compassPoint(current?.windDirection ?? 0)}`}
-                />
-                <DetailRow
-                  icon={<WaterDrop fontSize="small" />}
-                  label="Precipitation"
-                  value={`${(current?.precipitation ?? 0).toFixed(1)} mm`}
-                />
-              </Stack>
-
-              <Divider />
-              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                Rain forecast — next hours
-              </Typography>
-              <Stack divider={<Divider />}>
-                {weather.hourlyPrecipitation.map((hour) => {
-                  const hourLabel = new Date(hour.time).toLocaleTimeString(
-                    typeof navigator !== 'undefined' ? navigator.language : undefined,
-                    { hour: '2-digit', minute: '2-digit' },
-                  );
-                  return (
-                    <Stack key={hour.time} direction="row" spacing={1.5} sx={{ alignItems: 'center', py: 0.5 }}>
-                      <Typography variant="body2" sx={{ width: 52, fontWeight: 600 }}>
-                        {hourLabel}
-                      </Typography>
-                      <WaterDrop
-                        fontSize="small"
-                        color={hour.amount > 0 || (hour.probability ?? 0) >= 30 ? 'info' : 'disabled'}
-                      />
-                      <Typography variant="body2" sx={{ flexGrow: 1 }}>
-                        {hour.probability !== null ? `${round(hour.probability)}%` : '—'}
-                        {hour.amount > 0 ? ` · ${hour.amount.toFixed(1)} mm` : ''}
-                      </Typography>
-                    </Stack>
-                  );
-                })}
-              </Stack>
-
-              <Divider />
-              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                7-day forecast
-              </Typography>
-              <Stack divider={<Divider />}>
-                {weather.daily.map((day) => {
-                  const dayInfo = weatherInfo(day.code, true);
-                  const weekday = new Date(`${day.date}T12:00:00`).toLocaleDateString(
-                    typeof navigator !== 'undefined' ? navigator.language : undefined,
-                    { weekday: 'short' },
-                  );
-                  return (
-                    <Stack key={day.date} direction="row" spacing={1.5} sx={{ alignItems: 'center', py: 0.75 }}>
-                      <Typography variant="body2" sx={{ width: 44, fontWeight: 600 }}>
-                        {weekday}
-                      </Typography>
-                      {createElement(dayInfo.Icon, { fontSize: 'small' })}
-                      <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
-                        {dayInfo.label}
-                      </Typography>
-                      {day.precipProbabilityMax !== null && (
-                        <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center', color: 'info.main' }}>
-                          <Grain fontSize="small" />
-                          <Typography variant="caption">{round(day.precipProbabilityMax)}%</Typography>
-                        </Stack>
-                      )}
-                      <Typography variant="body2" color="text.secondary">
-                        {round(day.tempMin)}°
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                        {round(day.tempMax)}°
-                      </Typography>
-                    </Stack>
-                  );
-                })}
-              </Stack>
-            </>
-          )}
+            )}
           </Stack>
         </Stack>
       </Drawer>

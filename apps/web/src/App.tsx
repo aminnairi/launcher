@@ -264,6 +264,7 @@ function App() {
   const [openFolder, setOpenFolder] = useState<FolderConfiguration | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [clocksOpen, setClocksOpen] = useState(false);
+  const [weatherOpen, setWeatherOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -281,10 +282,18 @@ function App() {
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.isContentEditable);
-      if (!isTyping && event.key === '/') {
-        event.preventDefault();
-        setSearchOpen(true);
-      } else if (event.key === 'Escape' && searchOpen) {
+      if (!isTyping && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const key = event.key.toLowerCase();
+        if (event.key === '/') {
+          event.preventDefault();
+          setSearchOpen(true);
+          return;
+        }
+        if (key === 'w') setWeatherOpen((previous) => !previous);
+        else if (key === 'd' || key === 'c') setCalendarOpen((previous) => !previous);
+        else if (key === 'h') setClocksOpen((previous) => !previous);
+      }
+      if (event.key === 'Escape' && searchOpen) {
         closeSearch();
       }
     };
@@ -412,7 +421,7 @@ function App() {
       />
       <Box sx={{ position: 'relative', zIndex: 1 }}>
       <AppBar position="static" color="transparent" elevation={0}>
-        <Toolbar>
+        <Toolbar sx={{ px: { xs: 0.5, sm: 2 } }}>
           {searchOpen ? (
             <TextField
               fullWidth
@@ -446,36 +455,56 @@ function App() {
             />
           ) : (
             <>
-              <ButtonBase
-                onClick={() => { vibrate(); setClocksOpen(true); }}
-                aria-label="Open world clocks"
-                sx={{ borderRadius: 1, px: 1, py: 0.5 }}
-              >
-                <CurrentTime />
-              </ButtonBase>
-              <Box sx={{ flexGrow: 1, textAlign: 'center' }}>
+              <Tooltip title="World clocks (H)" placement="bottom" arrow>
                 <ButtonBase
-                  onClick={() => { vibrate(); setCalendarOpen(true); }}
-                  aria-label="Open calendar"
-                  sx={{ borderRadius: 1, px: 1, py: 0.5 }}
+                  onClick={() => { vibrate(); setClocksOpen(true); }}
+                  aria-label="Open world clocks (H)"
+                  sx={{ borderRadius: 1, px: { xs: 0.25, sm: 1 }, py: 0.5 }}
                 >
-                  <CurrentDate />
+                  <CurrentTime />
                 </ButtonBase>
-              </Box>
-              <Tooltip title="Search ( / )" placement="bottom" arrow>
-                <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); setSearchOpen(true); }}>
-                  <Search />
-                </IconButton>
               </Tooltip>
-              <WeatherWidget
-                latitude={configuration.data?.settings.weather.latitude ?? 48.8566}
-                longitude={configuration.data?.settings.weather.longitude ?? 2.3522}
-                label={configuration.data?.settings.weather.label}
-              />
-              <OnlineStatus />
-              <BatteryStatus />
-              <ThemeModeSwitch />
-              <AuthButton oidc={oidc} user={auth.data ?? null} />
+              <Box sx={{ flexGrow: 1, textAlign: 'center' }}>
+                <Tooltip title="Calendar (C)" placement="bottom" arrow>
+                  <ButtonBase
+                    onClick={() => { vibrate(); setCalendarOpen(true); }}
+                    aria-label="Open calendar (C)"
+                    sx={{ borderRadius: 1, px: { xs: 0.25, sm: 1 }, py: 0.5 }}
+                  >
+                    <CurrentDate />
+                  </ButtonBase>
+                </Tooltip>
+              </Box>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  marginLeft: 'auto',
+                  minWidth: 0,
+                  '& > *': { minWidth: 0, flexShrink: 1 },
+                  '& .MuiIconButton-root': { padding: { xs: '6px', sm: 1 } },
+                }}
+              >
+                <Tooltip title="Search ( / )" placement="bottom" arrow>
+                  <IconButton color="inherit" aria-label="Search apps ( / )" onClick={() => { vibrate(); setSearchOpen(true); }}>
+                    <Search />
+                  </IconButton>
+                </Tooltip>
+                <WeatherWidget
+                  open={weatherOpen}
+                  onOpenChange={setWeatherOpen}
+                  locations={
+                    configuration.data?.settings.weather ?? [
+                      { latitude: 48.8566, longitude: 2.3522 },
+                    ]
+                  }
+                />
+                <OnlineStatus />
+                <BatteryStatus />
+                <ThemeModeSwitch />
+                <AuthButton oidc={oidc} user={auth.data ?? null} />
+              </Box>
             </>
           )}
         </Toolbar>

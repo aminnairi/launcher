@@ -168,7 +168,11 @@ export const configurationSchema = z.object({
       // Optional OIDC registration; absent means login is disabled (no button shown).
       oidc: oidcSettingsSchema.optional(),
       searchEngine: searchEngineSchema.default(DEFAULT_SEARCH_ENGINE),
-      weather: weatherSettingsSchema.prefault({}),
+      // One location object or several; always normalized to an array.
+      weather: z
+        .union([weatherSettingsSchema, z.array(weatherSettingsSchema).min(1)])
+        .transform((value) => (Array.isArray(value) ? value : [value]))
+        .prefault({}),
       // World clocks are defined here (settings), never added from the UI.
       clocks: z.array(clockSchema).prefault([...DEFAULT_CLOCKS]),
       background: z

@@ -123,7 +123,7 @@ Defined in `apps/server/src/config.ts` (Zod, strict):
 - `settings.searchEngine` — URL template containing `{query}` (default Google)
 - `settings.background` — `{ image?: url, blur: boolean = false }`; omitted
   image ⇒ random Unsplash mountain chosen client-side per load
-- `settings.weather` — `{ latitude ∈ [-90,90] = 48.8566, longitude ∈ [-180,180] = 2.3522, label? }`
+- `settings.weather` — one location object or an array of them (normalized to an array): `{ latitude ∈ [-90,90] = 48.8566, longitude ∈ [-180,180] = 2.3522, label? }`
   (Open-Meteo; browser geolocation overrides when granted, settings are the fallback)
 - `settings.clocks[]` — `{ name, timeZone (IANA) }`, default Paris/Tokyo/Tunisia;
   clocks are settings-defined only (no UI for adding)

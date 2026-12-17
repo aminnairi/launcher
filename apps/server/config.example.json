@@ -11,11 +11,18 @@
         "timeZone": "IANA timezone id, e.g. Europe/Paris"
       }
     ],
-    "weather": {
-      "latitude": "Latitude of the weather location, e.g. 48.8566 for Paris",
-      "longitude": "Longitude, e.g. 2.3522 for Paris",
-      "label": "Optional display name, e.g. Paris"
-    },
+    "weather": [
+      {
+        "latitude": "Latitude of a weather location, e.g. 48.8566 for Paris (array of locations; a single object also works)",
+        "longitude": "Longitude, e.g. 2.3522",
+        "label": "Optional display name, e.g. Paris"
+      },
+      {
+        "latitude": "35.6762",
+        "longitude": "139.6503",
+        "label": "Tokyo"
+      }
+    ],
     "oidc": {
       "issuer": "OIDC provider base URL, e.g. https://accounts.google.com",
       "redirectUri": "Full redirect URI including protocol, e.g. http://localhost:8000/auth/callback",

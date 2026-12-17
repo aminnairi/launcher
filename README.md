@@ -35,6 +35,8 @@ First, create your `compose.yaml` (if you don't already have one) with roughly t
 ```yaml
 services:
   launcher:
+    container_name: launcher
+    restart: unless-stopped
     image: ghcr.io/aminnairi/launcher:0.1.0
     ports:
       - "8000:8000"
@@ -79,11 +81,18 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
       // image omitted → random Unsplash mountain
       "blur": true
     },
-    "weather": {
-      "latitude": 48.8566,
-      "longitude": 2.3522,
-      "label": "Paris"
-    },
+    "weather": [
+      {
+        "latitude": 48.8566,
+        "longitude": 2.3522,
+        "label": "Paris"
+      },
+      {
+        "latitude": 35.6762,
+        "longitude": 139.6503,
+        "label": "Tokyo"
+      }
+    ],
     "clocks": [
       {
         "name": "Paris",
@@ -139,7 +148,7 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 | `settings.searchEngine` | URL template with `{query}` opened on Enter when nothing matches (default Google) |
 | `settings.background.image` | Optional background image URL (default: random Unsplash mountain) |
 | `settings.background.blur` | Blur the background (`true`/`false`, default `false`) |
-| `settings.weather.lat/lng/label` | Location for weather (browser geolocation overrides it when granted) |
+| `settings.weather[]` | Weather locations (`latitude`/`longitude`/`label`), shown as collapsibles in the weather drawer — a single object also works (browser geolocation is prepended when granted) |
 | `settings.clocks[]` | World clocks shown in the clocks drawer (`name` + IANA `timeZone`) |
 | `settings.oidc.*` | OIDC registration; register `<origin>/auth/callback` with your provider |
 
@@ -158,6 +167,9 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | Click hours | World-clocks drawer (left) |
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |
+| `W` | Toggle weather drawer |
+| `C` / `D` | Toggle calendar drawer |
+| `H` | Toggle world-clocks drawer |
 
 ## 🔒 Sign-in (OIDC, optional)
 
