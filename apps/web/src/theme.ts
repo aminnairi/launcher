@@ -12,6 +12,35 @@ import type { PaletteOptions, Theme } from '@mui/material/styles';
  * plain exported constants, so any of them can be preset directly in
  * the provider for testing.
  */
+/**
+ * The one radius scale for the whole app, in the theme (consumed via
+ * `theme.radius.*` by component overrides and `theme.tileRadius` by
+ * tiles) instead of per-component constants. Mirrors shadcn's derived
+ * scale from `--radius: 0.625rem` (10px = lg): sm 0.6×, md 0.8×,
+ * lg 1×, xl 1.4×. Launcher tiles and the speed-dial FAB share `md`.
+ */
+export interface RadiusScale {
+  sm: number;
+  md: number;
+  lg: number;
+  xl: number;
+}
+
+export const RADIUS: RadiusScale = { sm: 6, md: 8, lg: 10, xl: 14 };
+
+export const TILE_RADIUS = RADIUS.md;
+
+declare module '@mui/material/styles' {
+  interface Theme {
+    tileRadius: number;
+    radius: RadiusScale;
+  }
+  interface ThemeOptions {
+    tileRadius?: number;
+    radius?: RadiusScale;
+  }
+}
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ConcreteThemeMode = Exclude<ThemeMode, 'system'>;
 
@@ -134,6 +163,8 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
   const softShadow = '0 1px 3px rgba(0, 0, 0, 0.1)';
 
   return createTheme({
+    tileRadius: TILE_RADIUS,
+    radius: RADIUS,
     palette,
     typography: {
       fontFamily: '"Inter", ui-sans-serif, system-ui, sans-serif',
@@ -153,11 +184,28 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
     },
     // shadcn --radius: 0.625rem = radius-lg; controls use rounded-md
     // (0.8 × radius = 8px), tooltips/badges rounded-sm (0.6 × = 6px).
-    shape: { borderRadius: 10 },
+    shape: { borderRadius: RADIUS.lg },
     components: {
       MuiCssBaseline: {
         styleOverrides: {
           body: { backgroundColor: t.background, color: t.foreground },
+          // Round the drawer's outer (screen-facing) corners only.
+          '.MuiDrawer-anchorLeft .MuiDrawer-paper': {
+            borderTopRightRadius: RADIUS.lg,
+            borderBottomRightRadius: RADIUS.lg,
+          },
+          '.MuiDrawer-anchorRight .MuiDrawer-paper': {
+            borderTopLeftRadius: RADIUS.lg,
+            borderBottomLeftRadius: RADIUS.lg,
+          },
+          '.MuiDrawer-anchorTop .MuiDrawer-paper': {
+            borderBottomLeftRadius: RADIUS.lg,
+            borderBottomRightRadius: RADIUS.lg,
+          },
+          '.MuiDrawer-anchorBottom .MuiDrawer-paper': {
+            borderTopLeftRadius: RADIUS.lg,
+            borderTopRightRadius: RADIUS.lg,
+          },
         },
       },
       // AppBar is a Paper: keep the shadcn Paper border off the top bar.
@@ -173,7 +221,7 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
             height: 36,
             paddingInline: 16,
             paddingBlock: 8,
-            borderRadius: 8,
+            borderRadius: RADIUS.md,
             gap: 8,
             fontSize: '0.875rem',
             fontWeight: 500,
@@ -219,7 +267,7 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
           root: {
             width: 36,
             height: 36,
-            borderRadius: 8,
+            borderRadius: RADIUS.md,
             color: t.foreground,
             '&:hover': { backgroundColor: t.accent },
             '&:focus-visible': { outline: 'none', boxShadow: ringShadow },
@@ -231,7 +279,7 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
       MuiFab: {
         defaultProps: { disableRipple: true },
         styleOverrides: {
-          root: { borderRadius: 8, boxShadow: softShadow },
+          root: { borderRadius: TILE_RADIUS, boxShadow: softShadow },
         },
       },
       MuiSpeedDial: {
@@ -259,8 +307,9 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
             backgroundColor: t.primary,
             color: t.primaryForeground,
             fontSize: '0.75rem',
-            borderRadius: 6,
+            borderRadius: RADIUS.sm,
             padding: '4px 8px',
+            whiteSpace: 'nowrap',
           },
         },
       },
@@ -280,7 +329,7 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            borderRadius: 8,
+            borderRadius: RADIUS.md,
             backgroundColor: 'transparent',
             '& .MuiOutlinedInput-notchedOutline': { borderColor: t.input },
             '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: t.input },
@@ -315,13 +364,13 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
       },
       MuiCard: {
         styleOverrides: {
-          root: { borderRadius: 10 },
+          root: { borderRadius: RADIUS.lg },
         },
       },
       MuiDialog: {
         styleOverrides: {
           paper: {
-            borderRadius: 10,
+            borderRadius: RADIUS.lg,
             boxShadow: '0 10px 36px rgba(0, 0, 0, 0.18)',
           },
         },
@@ -333,12 +382,12 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
       },
       MuiMenu: {
         styleOverrides: {
-          paper: { borderRadius: 10, boxShadow: '0 8px 28px rgba(0, 0, 0, 0.14)' },
+          paper: { borderRadius: RADIUS.lg, boxShadow: '0 8px 28px rgba(0, 0, 0, 0.14)' },
         },
       },
       MuiPopover: {
         styleOverrides: {
-          paper: { borderRadius: 10, boxShadow: '0 8px 28px rgba(0, 0, 0, 0.14)' },
+          paper: { borderRadius: RADIUS.lg, boxShadow: '0 8px 28px rgba(0, 0, 0, 0.14)' },
         },
       },
       MuiTooltip: {
@@ -349,19 +398,19 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
             fontSize: '0.75rem',
             fontWeight: 500,
             padding: '4px 8px',
-            borderRadius: 6,
+            borderRadius: RADIUS.sm,
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.16)',
           },
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { height: 24, borderRadius: 6, fontSize: '0.75rem', fontWeight: 600 },
+          root: { height: 24, borderRadius: RADIUS.sm, fontSize: '0.75rem', fontWeight: 600 },
         },
       },
       MuiAlert: {
         styleOverrides: {
-          root: { borderRadius: 8, border: `1px solid ${t.border}` },
+          root: { borderRadius: RADIUS.md, border: `1px solid ${t.border}` },
         },
       },
       MuiSwitch: {
@@ -413,7 +462,7 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
             minHeight: 36,
             paddingInline: 12,
             paddingBlock: 6,
-            borderRadius: 6,
+            borderRadius: RADIUS.sm,
             fontSize: '0.875rem',
             fontWeight: 500,
             textTransform: 'none',
