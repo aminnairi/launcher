@@ -3,10 +3,13 @@ import { TRPCError, initTRPC } from '@trpc/server';
 import { z } from 'zod';
 import {
   ConfigurationError,
+  clockSchema,
+  formatConfigurationErrors,
   getAuthSettings,
   getConfigurationPath,
   readConfiguration,
   settingsUpdateSchema,
+  weatherSettingsSchema,
   type Configuration,
   type SettingsFieldErrors,
 } from './config.ts';
@@ -39,6 +42,49 @@ const toPublicConfiguration = (configuration: Configuration): Configuration => {
       oidc: undefined,
     },
   } as Configuration;
+};
+
+type MutationResult =
+  | { ok: true; config: Configuration }
+  | { ok: false; detail: string };
+
+const readRawConfiguration = async (): Promise<Record<string, unknown>> => {
+  const path = getConfigurationPath();
+  try {
+    return JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
+  } catch (cause) {
+    throw new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: `Could not read the configuration file at ${path}: ${
+        cause instanceof Error ? cause.message : String(cause)
+      }`,
+      cause,
+    });
+  }
+};
+
+const writeRawConfiguration = async (raw: Record<string, unknown>): Promise<void> => {
+  const path = getConfigurationPath();
+  try {
+    await writeFile(path, `${JSON.stringify(raw, null, 2)}\n`, 'utf8');
+  } catch (cause) {
+    throw new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: `Could not write the configuration file at ${path}: ${
+        cause instanceof Error ? cause.message : String(cause)
+      }`,
+      cause,
+    });
+  }
+};
+
+const settingsRecordOf = (raw: Record<string, unknown>): Record<string, unknown> => {
+  const existing = raw['settings'];
+  const settings = typeof existing === 'object' && existing !== null
+    ? (existing as Record<string, unknown>)
+    : {};
+  raw['settings'] = settings;
+  return settings;
 };
 
 const readSanitizedConfiguration = async (): Promise<Configuration> => {
@@ -149,6 +195,102 @@ export const appRouter = t.router({
         return { ok: true as const, config: await readSanitizedConfiguration() };
         },
       ),
+    /**
+     * Append one world clock (used by the clocks drawer's Add button).
+     * Validates with the same schema as the config file; failures return
+     * detailed per-property error lines.
+     */
+    addClock: t.procedure
+      .input(z.unknown())
+      .mutation(async ({ input }): Promise<MutationResult> => {
+        const parsed = clockSchema.safeParse(input);
+        if (!parsed.success) {
+          return { ok: false, detail: formatConfigurationErrors(parsed.error).join('\n') };
+        }
+        const raw = await readRawConfiguration();
+        const settings = settingsRecordOf(raw);
+        const clocks = Array.isArray(settings['clocks']) ? settings['clocks'] : [];
+        clocks.push(parsed.data);
+        settings['clocks'] = clocks;
+        await writeRawConfiguration(raw);
+        return { ok: true, config: await readSanitizedConfiguration() };
+      }),
+    /** Remove the world clock at `index` (clocks drawer's delete icon). */
+    removeClock: t.procedure
+      .input(z.unknown())
+      .mutation(async ({ input }): Promise<MutationResult> => {
+        const parsed = z.object({ index: z.number().int().min(0) }).strict().safeParse(input);
+        if (!parsed.success) {
+          return { ok: false, detail: formatConfigurationErrors(parsed.error).join('\n') };
+        }
+        const raw = await readRawConfiguration();
+        const settings = settingsRecordOf(raw);
+        const clocks = Array.isArray(settings['clocks']) ? settings['clocks'] : [];
+        if (parsed.data.index >= clocks.length) {
+          return {
+            ok: false,
+            detail: `Error on property "index": no clock at index ${parsed.data.index} (only ${clocks.length} configured).`,
+          };
+        }
+        clocks.splice(parsed.data.index, 1);
+        settings['clocks'] = clocks;
+        await writeRawConfiguration(raw);
+        return { ok: true, config: await readSanitizedConfiguration() };
+      }),
+    /**
+     * Append one weather location (used by the weather drawer's
+     * Add-location button). A single-object `weather` in the file is
+     * normalized to an array first.
+     */
+    addWeatherLocation: t.procedure
+      .input(z.unknown())
+      .mutation(async ({ input }): Promise<MutationResult> => {
+        const parsed = weatherSettingsSchema.safeParse(input);
+        if (!parsed.success) {
+          return { ok: false, detail: formatConfigurationErrors(parsed.error).join('\n') };
+        }
+        const raw = await readRawConfiguration();
+        const settings = settingsRecordOf(raw);
+        const existing = settings['weather'];
+        const locations = Array.isArray(existing)
+          ? existing
+          : typeof existing === 'object' && existing !== null
+            ? [existing]
+            : [];
+        locations.push(parsed.data);
+        settings['weather'] = locations;
+        await writeRawConfiguration(raw);
+        return { ok: true, config: await readSanitizedConfiguration() };
+      }),
+    /** Remove the weather location at `index` in settings.weather
+     *  (the weather drawer's Remove button). A single-object `weather`
+     *  in the file is treated as a one-element list. */
+    removeWeatherLocation: t.procedure
+      .input(z.unknown())
+      .mutation(async ({ input }): Promise<MutationResult> => {
+        const parsed = z.object({ index: z.number().int().min(0) }).strict().safeParse(input);
+        if (!parsed.success) {
+          return { ok: false, detail: formatConfigurationErrors(parsed.error).join('\n') };
+        }
+        const raw = await readRawConfiguration();
+        const settings = settingsRecordOf(raw);
+        const existing = settings['weather'];
+        const locations = Array.isArray(existing)
+          ? existing
+          : typeof existing === 'object' && existing !== null
+            ? [existing]
+            : [];
+        if (parsed.data.index >= locations.length) {
+          return {
+            ok: false,
+            detail: `Error on property "index": no weather location at index ${parsed.data.index} (only ${locations.length} configured).`,
+          };
+        }
+        locations.splice(parsed.data.index, 1);
+        settings['weather'] = locations;
+        await writeRawConfiguration(raw);
+        return { ok: true, config: await readSanitizedConfiguration() };
+      }),
   }),
 });
 

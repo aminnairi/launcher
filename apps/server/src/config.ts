@@ -119,7 +119,7 @@ const isValidTimeZone = (timeZone: string): boolean => {
   }
 };
 
-const clockSchema = z.object({
+export const clockSchema = z.object({
   name: z
     .string({ message: 'clock name must be a string' })
     .trim()
@@ -132,7 +132,7 @@ const clockSchema = z.object({
     }),
 });
 
-const weatherSettingsSchema = z.object({
+export const weatherSettingsSchema = z.object({
   latitude: z
     .number({ message: 'weather latitude must be a number' })
     .min(-90, 'weather latitude must be between -90 and 90')
@@ -293,8 +293,9 @@ const describePath = (path: ReadonlyArray<PropertyKey>): keyof typeof FIELD_DESC
     if (field === 'applications') return 'applications[].applications';
   }
   if (path[0] === 'settings' && path[1] === 'weather') {
-    if (path[2] === 'latitude') return 'settings.weather.latitude';
-    if (path[2] === 'longitude') return 'settings.weather.longitude';
+    // path is [..., 'weather', index, field]
+    if (path[3] === 'latitude') return 'settings.weather.latitude';
+    if (path[3] === 'longitude') return 'settings.weather.longitude';
     return 'settings.weather.label';
   }
   if (path[0] === 'settings' && path[1] === 'auth') {
@@ -324,11 +325,48 @@ const describePath = (path: ReadonlyArray<PropertyKey>): keyof typeof FIELD_DESC
   return 'root';
 };
 
-/** Format Zod issues as readable lines, each followed by the field description. */
+/**
+ * Locate a Zod issue path in plain language, e.g.
+ * `property "url", in item at index 2 of "applications"` or
+ * `property "icon", in item at index 0 of "applications" in item at index 1 of "applications"`
+ * (outermost container last, reading from the failing property outward).
+ */
+const describeIssueLocation = (path: ReadonlyArray<string | number | symbol>): string => {
+  if (path.length === 0) return 'at the root of the configuration';
+  const containers: Array<string> = [];
+  let property: string | undefined;
+  for (let i = 0; i < path.length; i += 1) {
+    const segment = path[i];
+    if (typeof segment === 'number') {
+      containers.push(`item at index ${segment}`);
+    } else if (typeof path[i + 1] === 'number') {
+      containers.push(`"${String(segment)}"`);
+      // The following index is consumed as this segment's item index on
+      // the next iteration, rendered together below.
+      containers[containers.length - 1] = `item at index ${String(path[i + 1])} of "${String(segment)}"`;
+      i += 1;
+    } else if (i === path.length - 1) {
+      property = String(segment);
+    } else {
+      containers.push(`"${String(segment)}"`);
+    }
+  }
+  const location = [...containers].reverse().map((c) => `in ${c}`).join(' ');
+  return property !== undefined
+    ? `on property "${property}"${location !== '' ? `, ${location}` : ''}`
+    : `on ${location}`;
+};
+
+/**
+ * Format Zod issues as detailed lines:
+ * `Error on property "url", in item at index 2 of "applications": <message>`
+ * followed by the field description. Used for config-file errors and
+ * for validation failures returned by the settings routes.
+ */
 export const formatConfigurationErrors = (error: z.ZodError): Array<string> =>
   error.issues.map((issue) => {
-    const path = issue.path.length > 0 ? issue.path.join('.') : '(root)';
-    return `${path}: ${issue.message}\n  → ${FIELD_DESCRIPTIONS[describePath(issue.path)]}`;
+    const description = FIELD_DESCRIPTIONS[describePath(issue.path)];
+    return `Error ${describeIssueLocation(issue.path)}: ${issue.message}\n  → ${description}`;
   });
 
 export const getConfigurationPath = (): string =>
