@@ -164,23 +164,35 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | Input | Action |
 |---|---|
 | `/` | Open the search bar (filters apps/folders live) |
-| `Esc` | Close search / clear the term |
-| `Enter` (no matches) | Search the web with the configured search engine |
+| `Esc` | Close search / clear the term; exit edit mode; close the open drawer/dialog (incl. the calculator) |
+| `Enter` (in search, with matches) | Open/activate the first match (a folder opens; a built-in app opens its drawer; a plain app opens its URL) |
+| `Enter` (in search, no matches) | Search the web with the configured search engine |
+| `Enter` (in a dialog form) | Submit: create the app/folder, add a world clock, or add a weather location |
 | `M` | Cycle theme/mode: shadcn light → shadcn dark → system (auto) |
 | Click hours | World-clocks drawer (left) |
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |
+| Swipe right / left / up (home screen) | Open the clocks (left) / weather (right) / calculator (bottom) drawer; swipe down does nothing (avoids pull-to-refresh) |
+| Swipe left / right / down / up | Close the clocks / weather / calculator / calendar drawer respectively (inverse of its opening direction); a right-to-left swipe on the Settings drawer itself closes Settings |
 | `W` | Toggle weather drawer |
 | `A` | New app (creation dialog, like the speed dial) |
 | `F` | New folder (creation dialog, like the speed dial) |
 | `E` | Toggle edit mode (per-tile edit/delete buttons; `Esc` also exits) |
-| `C` | Toggle calculator drawer (system app) |
+| `C` | Toggle calculator drawer (system app); while the calculator is open, `C` clears it instead |
 | `D` | Toggle calendar drawer (system app) |
-| `?drawer=weather\|calendar\|clocks\|chrono\|timer\|calculator` URL | Open that drawer on load (also the targets of the installed PWA's long-press shortcuts); the parameter is kept in sync as drawers open/close |
+| `?drawer=weather\|calendar\|clocks\|chrono\|timer\|calculator` URL | Open that drawer/tab on load (`chrono`/`timer` open the clocks drawer on that tab); the parameter is kept in sync as drawers/tabs change. The installed PWA's long-press shortcuts target `calculator`, `calendar`, `clocks` and `weather` |
 | `H` | Toggle the Clocks tab (focuses it when the drawer is open on Chrono/Timer; closes the drawer when already on Clocks) |
 | `J` | Toggle Chrono (stopwatch tab of the clocks drawer) |
 | `T` | Toggle Timer tab of the clocks drawer |
 | `S` | Toggle settings drawer |
+| `0`–`9`, `.`, `+`, `-`, `*`/`x`, `/`, `%` (calculator open) | Calculator input: digits, decimal point, operators, percent |
+| `Enter` / `=` (calculator open) | Calculate |
+| `Backspace` (calculator open) | Delete the last digit |
+| `Ctrl`/`Cmd` + `C` / `V` (calculator open) | Copy the display / paste a number from the clipboard |
+| `Space` / `Enter` (timer wheel focused) | Start the timer (resume when paused) |
+| `↑` / `↓` (timer wheel focused), mouse wheel, touch drag | Scroll the focused timer wheel (hours/minutes/seconds) |
+
+Letter shortcuts pause while typing in a text field. While the calculator is open, its own keys above keep working; any other shortcut closes the calculator and applies.
 
 ## 🔒 Sign-in (OIDC, optional)
 

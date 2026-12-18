@@ -243,13 +243,13 @@ const TimerPanel = () => {
       <Stack direction="row" spacing={1}>
         <WheelColumn label="Hours" value={hours} max={99} disabled={running} onChange={(value) => { setHours(value); setRemainingMs(0); setFinished(false);
         setSnackOpen(false);
-        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} />
+        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={() => start()} />
         <WheelColumn label="Minutes" value={minutes} max={59} disabled={running} onChange={(value) => { setMinutes(value); setRemainingMs(0); setFinished(false);
         setSnackOpen(false);
-        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} />
+        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={() => start()} />
         <WheelColumn label="Seconds" value={seconds} max={59} disabled={running} onChange={(value) => { setSeconds(value); setRemainingMs(0); setFinished(false);
         setSnackOpen(false);
-        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} />
+        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={() => start()} />
       </Stack>
       <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5, justifyContent: 'center' }}>
         {PRESETS.map((preset) => (

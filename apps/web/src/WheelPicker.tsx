@@ -22,12 +22,15 @@ const WheelColumn = ({
   max,
   disabled,
   onChange,
+  onActivate,
 }: {
   label: string;
   value: number;
   max: number;
   disabled: boolean;
   onChange: (value: number) => void;
+  /** Fired on Space/Enter while the column has focus. */
+  onActivate?: () => void;
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const interactingRef = useRef(false);
@@ -109,6 +112,12 @@ const WheelColumn = ({
         role="listbox"
         aria-label={label}
         onScroll={handleScroll}
+        onKeyDown={(event) => {
+          if (event.key === ' ' || event.key === 'Enter') {
+            event.preventDefault();
+            onActivate?.();
+          }
+        }}
         sx={{
           height: VIEWPORT_HEIGHT,
           width: '100%',
