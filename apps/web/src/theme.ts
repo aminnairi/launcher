@@ -214,6 +214,16 @@ const makeShadcnTheme = (t: ShadcnTokens): Theme => {
           root: { border: 'none', boxShadow: 'none' },
         },
       },
+      MuiButtonBase: {
+        styleOverrides: {
+          root: {
+            '&.Mui-focusVisible': {
+              outline: `2px solid ${t.ring}`,
+              outlineOffset: 2,
+            },
+          },
+        },
+      },
       MuiButton: {
         defaultProps: { disableElevation: true, disableRipple: true },
         styleOverrides: {
