@@ -192,6 +192,9 @@ const ApplicationTile = ({
         {application.name}
       </Typography>
       <ButtonBase
+        // Same-tab navigation (no target=_blank): on Android, _blank from
+        // the installed launcher opens a Custom Tab instead of routing to
+        // an already-installed app; same-tab lets the system resolve it.
         // In edit mode apps are not navigable (their edit/delete buttons
         // below are the actions); folders remain clickable to enter them.
         component={onEdit !== undefined || onDelete !== undefined ? 'button' : 'a'}
@@ -200,8 +203,6 @@ const ApplicationTile = ({
           if (onEdit !== undefined || onDelete !== undefined) event.preventDefault();
           else vibrate();
         }}
-        target={onEdit !== undefined || onDelete !== undefined ? undefined : '_blank'}
-        rel={onEdit !== undefined || onDelete !== undefined ? undefined : 'noreferrer noopener'}
         tabIndex={tabbable ? undefined : -1}
         aria-label={`${application.name}: ${application.url}`}
         sx={(theme) => ({
@@ -1199,12 +1200,12 @@ function App() {
             actions.push(
               isBuiltinApplication(child)
                 ? () => runBuiltin(child.id)
-                : () => window.open(child.url, '_blank', 'noopener,noreferrer'),
+                : () => { window.location.assign(child.url); },
             );
           }
         }
       } else {
-        actions.push(() => window.open(entry.url, '_blank', 'noopener,noreferrer'));
+        actions.push(() => { window.location.assign(entry.url); });
       }
     }
     const first = actions[0];
