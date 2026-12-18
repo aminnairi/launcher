@@ -19,9 +19,21 @@ import type {
   SettingsFieldErrors,
 } from '@aminnairi/launcher-server/config';
 
+type TopbarToggleKey = 'weather' | 'clocks' | 'calendar' | 'online' | 'battery' | 'theme';
+
+const TOPBAR_TOGGLES: ReadonlyArray<{ key: TopbarToggleKey; label: string }> = [
+  { key: 'weather', label: 'Show weather in top bar' },
+  { key: 'clocks', label: 'Show world clocks in top bar' },
+  { key: 'calendar', label: 'Show calendar in top bar' },
+  { key: 'online', label: 'Show online status in top bar' },
+  { key: 'battery', label: 'Show battery status in top bar' },
+  { key: 'theme', label: 'Show theme switch in top bar' },
+];
+
 /**
- * Live settings editor (right drawer). Edits search engine and
- * background, then persists them to config.json via the server
+ * Live settings editor (right drawer). Edits search engine,
+ * background and top-bar visibility, then persists them to
+ * config.json via the server
  * (`settings.update`). Apps/folders are managed from the launcher
  * grid itself (speed dial), weather locations from the weather
  * drawer, and world clocks from the clocks drawer — not here.
@@ -47,7 +59,12 @@ const SettingsDrawer = ({
   const [searchEngine, setSearchEngine] = useState('');
   const [backgroundImage, setBackgroundImage] = useState('');
   const [blur, setBlur] = useState(false);
+  const [topbarVisibility, setTopbarVisibility] = useState<Record<TopbarToggleKey, boolean>>({
+    weather: true, clocks: true, calendar: true, online: true, battery: true, theme: true,
+  });
   const [saved, setSaved] = useState(false);
+  // Snapshot of the values as loaded, for dirty-checking the Save button.
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<SettingsFieldErrors>({});
 
   /** Type-safe exact-field error lookup (paths are SettingsField templates). */
@@ -74,6 +91,21 @@ const SettingsDrawer = ({
       setSearchEngine(settings.searchEngine);
       setBackgroundImage(settings.background.image ?? '');
       setBlur(settings.background.blur);
+      const topbar = {
+        weather: settings.topbar?.weather ?? true,
+        clocks: settings.topbar?.clocks ?? true,
+        calendar: settings.topbar?.calendar ?? true,
+        online: settings.topbar?.online ?? true,
+        battery: settings.topbar?.battery ?? true,
+        theme: settings.topbar?.theme ?? true,
+      };
+      setTopbarVisibility(topbar);
+      setInitialSnapshot(JSON.stringify({
+        searchEngine: settings.searchEngine,
+        backgroundImage: settings.background.image ?? '',
+        blur: settings.background.blur,
+        topbar,
+      }));
       setSaved(false);
       setFieldErrors({});
     }
@@ -83,6 +115,7 @@ const SettingsDrawer = ({
     mutationFn: async (input: {
       searchEngine: string;
       background: { image: string | null; blur: boolean };
+      topbar: Record<TopbarToggleKey, boolean>;
     }) => trpc.settings.update.mutate(input),
     onSuccess: async (result) => {
       if (!result.ok) {
@@ -101,6 +134,14 @@ const SettingsDrawer = ({
     },
   });
 
+  const currentSnapshot = JSON.stringify({
+    searchEngine: searchEngine.trim(),
+    backgroundImage: backgroundImage.trim(),
+    blur,
+    topbar: topbarVisibility,
+  });
+  const isDirty = initialSnapshot !== null && currentSnapshot !== initialSnapshot;
+
   const save = (): void => {
     vibrate();
     mutation.mutate({
@@ -109,6 +150,7 @@ const SettingsDrawer = ({
         image: backgroundImage.trim() === '' ? null : backgroundImage.trim(),
         blur,
       },
+      topbar: topbarVisibility,
       // No `applications`/`weather`/`clocks`: apps/folders via the speed
       // dial, weather locations and world clocks in their own drawers.
     });
@@ -180,6 +222,34 @@ const SettingsDrawer = ({
                 )}
               </Stack>
 
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Top bar</Typography>
+              <Stack spacing={3}>
+                {TOPBAR_TOGGLES.map(({ key, label }) => (
+                  <Stack key={key} spacing={0.5}>
+                    <FormControlLabel
+                      labelPlacement="start"
+                      label={label}
+                      slotProps={{ typography: { variant: 'body1' } }}
+                      sx={{ justifyContent: 'space-between', width: '100%', mx: 0 }}
+                      control={(
+                        <Switch
+                          checked={topbarVisibility[key]}
+                          onChange={(event) => {
+                            setTopbarVisibility((prev) => ({ ...prev, [key]: event.target.checked }));
+                            clearFieldError(`topbar.${key}`);
+                          }}
+                        />
+                      )}
+                    />
+                    {fieldError(`topbar.${key}`) !== undefined && (
+                      <Typography variant="caption" color="error">
+                        {fieldError(`topbar.${key}`)}
+                      </Typography>
+                    )}
+                  </Stack>
+                ))}
+              </Stack>
+
               <Typography variant="body2" color="text.secondary">
                 Authentication (OIDC/local login) is managed on the server in
                 the configuration file and cannot be changed here.
@@ -214,7 +284,7 @@ const SettingsDrawer = ({
             startIcon={<Save />}
             onClick={save}
             disabled={
-              mutation.isPending || configuration.isPending || configuration.isError
+              mutation.isPending || configuration.isPending || configuration.isError || !isDirty
             }
             sx={{ alignSelf: 'stretch' }}
           >
