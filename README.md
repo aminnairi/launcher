@@ -128,7 +128,6 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
     {
       "type": "folder",
       "name": "Google",
-      "icon": "https://www.google.com/s2/favicons?domain=drive.google.com&sz=128",
       "applications": [
         {
           "name": "Mail",

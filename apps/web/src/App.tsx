@@ -322,7 +322,6 @@ type UnifiedApplication = ApplicationConfiguration | BuiltinApplication;
 interface UnifiedFolder {
   type: 'folder';
   name: string;
-  icon: string;
   applications: ReadonlyArray<UnifiedApplication>;
   /** The always-present System folder: built in, never deletable. */
   builtin?: boolean;
@@ -337,7 +336,6 @@ const isBuiltinApplication = (application: UnifiedApplication): application is B
 const SYSTEM_ENTRY: UnifiedFolder = {
   type: 'folder',
   name: 'System',
-  icon: '',
   builtin: true,
   applications: BUILTIN_APPS.map((builtin) => ({
     kind: 'builtin' as const,
@@ -947,8 +945,7 @@ function App() {
    * Resolves to an error message, or null on success.
    */
   const updateApplications = useMutation({
-    // `settings.update` takes `z.unknown()` input and validates server-side;
-    // a new folder may omit `icon` (the server schema defaults it).
+    // `settings.update` takes `z.unknown()` input and validates server-side.
     mutationFn: (applications: ReadonlyArray<unknown>) =>
       trpc.settings.update.mutate({ applications }),
     onSuccess: async (result) => {
@@ -979,13 +976,9 @@ function App() {
 
   const createEntry = async (entry: CreatedEntry): Promise<string | null> => {
     const current: ReadonlyArray<EntryConfiguration> = configuration.data?.applications ?? [];
-    // A new folder without an icon omits the key entirely so the server
-    // schema applies its default folder icon.
-    const created: unknown = entry.type === 'app'
+    const created: EntryConfiguration = entry.type === 'app'
       ? entry
-      : entry.icon !== undefined
-        ? { type: 'folder', name: entry.name, icon: entry.icon, applications: [] }
-        : { type: 'folder', name: entry.name, applications: [] };
+      : { type: 'folder', name: entry.name, applications: [] };
     return persistApplications([...current, created]);
   };
 
@@ -1049,7 +1042,7 @@ function App() {
     const entry = (configuration.data?.applications ?? [])[index];
     if (entry === undefined) return;
     const initial: CreatedEntry = entry.type === 'folder'
-      ? { type: 'folder', name: entry.name, icon: entry.icon }
+      ? { type: 'folder', name: entry.name }
       : { type: 'app', name: entry.name, icon: entry.icon, url: entry.url };
     setEditing({ target: { kind: 'top', index }, initial });
   };
@@ -1065,7 +1058,7 @@ function App() {
   };
 
   /** Write an edited entry back where it came from. Editing a folder
-   *  keeps its contained apps; a cleared folder icon keeps the old one. */
+   *  keeps its contained apps. */
   /** Create an app inside a specific folder (from its empty-folder tile). */
   const createAppInFolder = async (folderName: string, entry: CreatedEntry): Promise<string | null> => {
     if (entry.type !== 'app') return 'Only apps can be added to a folder.';
@@ -1096,7 +1089,6 @@ function App() {
         return {
           type: 'folder' as const,
           name: entry.name,
-          icon: entry.icon ?? (existing.type === 'folder' ? existing.icon : ''),
           applications: existing.type === 'folder' ? existing.applications : [],
         };
       });

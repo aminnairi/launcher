@@ -22,7 +22,7 @@ export type CreateEntryKind = 'app' | 'folder';
 /** Payload handed to the parent, which persists it via `settings.update`. */
 export type CreatedEntry =
   | { type: 'app'; name: string; icon: string; url: string }
-  | { type: 'folder'; name: string; icon?: string };
+  | { type: 'folder'; name: string };
 
 interface CreateEntryDialogProps {
   /** Which kind of entry the form handles; `null` keeps the dialog closed. */
@@ -61,7 +61,7 @@ const CreateEntryDialog = ({ kind, initial = null, onClose, onSubmit }: CreateEn
   useEffect(() => {
     if (kind !== null) {
       setName(initial?.name ?? '');
-      setIcon(initial?.icon ?? '');
+      setIcon(initial?.type === 'app' ? initial.icon : '');
       setUrl(initial?.type === 'app' ? initial.url : '');
       setError(null);
       setSubmitting(false);
@@ -91,15 +91,10 @@ const CreateEntryDialog = ({ kind, initial = null, onClose, onSubmit }: CreateEn
         setError('The URL must be an absolute http(s) URL.');
         return;
       }
-    } else if (trimmedIcon !== '' && !isHttpUrl(trimmedIcon)) {
-      setError('The folder icon must be an absolute http(s) URL, or left empty for the default.');
-      return;
     }
     const entry: CreatedEntry = kind === 'app'
       ? { type: 'app', name: trimmedName, icon: trimmedIcon, url: trimmedUrl }
-      : trimmedIcon === ''
-        ? { type: 'folder', name: trimmedName }
-        : { type: 'folder', name: trimmedName, icon: trimmedIcon };
+      : { type: 'folder', name: trimmedName };
     setSubmitting(true);
     void onSubmit(entry).then((submitError) => {
       setSubmitting(false);
@@ -131,7 +126,7 @@ const CreateEntryDialog = ({ kind, initial = null, onClose, onSubmit }: CreateEn
           <Typography variant="body2" color="text.secondary">
             {kind === 'folder'
               ? editing
-                ? 'Update the folder name and icon. Its apps stay unchanged.'
+                ? 'Update the folder name. Its apps stay unchanged.'
                 : 'Create a folder on the launcher grid. You can add apps to it later.'
               : editing
                 ? 'Update this app on the launcher grid.'
@@ -171,17 +166,7 @@ const CreateEntryDialog = ({ kind, initial = null, onClose, onSubmit }: CreateEn
                 onKeyDown={(event) => { if (event.key === 'Enter') submit(); }}
               />
             </>
-          ) : (
-            <TextField
-              label="Icon URL (optional)"
-              value={icon}
-              onChange={(event) => setIcon(event.target.value)}
-              fullWidth
-              size="small"
-              helperText="Leave empty for the default folder icon"
-              onKeyDown={(event) => { if (event.key === 'Enter') submit(); }}
-            />
-          )}
+          ) : null}
         </Stack>
       </DialogContent>
       <DialogActions>

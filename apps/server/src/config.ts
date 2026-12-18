@@ -100,7 +100,6 @@ const appEntrySchema = z.object({
 const folderEntrySchema = z.object({
   type: z.literal('folder'),
   name: nameSchema,
-  icon: iconSchema.default('https://www.google.com/s2/favicons?domain=example.com&sz=128'),
   applications: z.array(appEntrySchema, {
     message: 'a folder must contain a nested "applications" array of { name, icon, url } objects',
   }),

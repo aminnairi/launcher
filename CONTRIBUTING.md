@@ -129,7 +129,7 @@ Defined in `apps/server/src/config.ts` (Zod, strict):
   config); clocks are settings-defined only (no UI for adding in the drawer)
 - `settings.auth?` — discriminated union: `{ type: "oidc", issuer, redirectUri (verbatim, protocol included), clientId, clientSecret?, scope, label }` or `{ type: "local", email, password }` (legacy `settings.oidc` normalized to the oidc variant; `OIDC_*` env vars override). Secrets/passwords are stripped from the client-facing configuration. The in-app Settings screen (`settings.update` mutation, strict input schema without auth fields) can live-edit search/background (with per-field errors) and persists them to `config.json`, but can never change authentication; apps and folders are created/deleted from the launcher grid's speed dial, weather locations are added from the weather drawer and world clocks added/removed from the clocks drawer — all through dedicated `settings.*` routes sending the full arrays through the same mutation family
 - `applications[]` — union of app `{ type: "app" (default), name, icon: url, url }`
-  and folder `{ type: "folder", name, icon: url = default favicon, applications: app[] }`
+  and folder `{ type: "folder", name, applications: app[] }` (folders have no icon)
 
 ## Troubleshooting (development)
 
