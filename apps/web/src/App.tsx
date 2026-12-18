@@ -771,11 +771,9 @@ function App() {
 
   /**
    * Close every drawer/dialog so at most one is ever open at a time.
-   * Plain sets only. Callers that go through withViewTransition (the
-   * folder morph handoff in runBuiltin) must keep every update inside
-   * the transition callback, because it runs deferred: an update made
-   * outside it would flush first and then be overwritten when the
-   * deferred callback runs.
+   * Plain sets only. (View transitions are used solely for the folder
+   * tile↔dialog morph; drawer changes apply directly so drawers always
+   * animate on top of folders.)
    */
   const closeAllDrawers = (): void => {
     setSettingsOpen(false);
@@ -1128,32 +1126,29 @@ function App() {
   /** Opening a built-in app always closes every drawer/dialog and the
    *  search first (normalized behavior, from folder dialog or Enter). */
   const runBuiltin = (id: BuiltinAppId): void => {
-    const update = (): void => {
-      closeAllDrawers();
-      closeSearch();
-      switch (id) {
-        case 'settings':
-          setSettingsOpen(true);
-          break;
-        case 'weather':
-          setWeatherOpen(true);
-          break;
-        case 'calendar':
-          setCalendarOpen(true);
-          break;
-        case 'calculator':
-          setCalculatorOpen(true);
-          break;
-        case 'clocks':
-          setClocksOpen(true);
-          break;
-      }
-    };
-    // View-transition only for the folder-close morph handoff; from the
-    // grid/search the drawer simply slides in (VT snapshots would layer
-    // the named folder tiles above it mid-animation).
-    if (openFolder !== null) withViewTransition(update);
-    else update();
+    // No view transition here either: even for the folder-close handoff
+    // its snapshot layers the closing folder tile above the drawer that
+    // is opening. Drawers must always animate on top of folders; the
+    // folder dialog closes instantly (InstantTransition) underneath.
+    closeAllDrawers();
+    closeSearch();
+    switch (id) {
+      case 'settings':
+        setSettingsOpen(true);
+        break;
+      case 'weather':
+        setWeatherOpen(true);
+        break;
+      case 'calendar':
+        setCalendarOpen(true);
+        break;
+      case 'calculator':
+        setCalculatorOpen(true);
+        break;
+      case 'clocks':
+        setClocksOpen(true);
+        break;
+    }
   };
 
   const openSearchEngine = (): void => {
