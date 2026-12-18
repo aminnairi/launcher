@@ -63,6 +63,18 @@ const readRawConfiguration = async (): Promise<Record<string, unknown>> => {
   }
 };
 
+const writeErrorMessage = (path: string, cause: unknown): string => {
+  const base = `Could not write the configuration file at ${path}: ${
+    cause instanceof Error ? cause.message : String(cause)
+  }`;
+  const code = cause instanceof Error && 'code' in cause ? String((cause as { code?: unknown }).code) : '';
+  // EROFS is the classic symptom of a `:ro` bind mount (the documented
+  // compose/docker-run examples used to mount config.json read-only).
+  return code === 'EROFS' || code === 'EACCES' || code === 'EPERM'
+    ? `${base}. The configuration file is not writable from this container — mount it read-write (remove the ':ro' options from its volume mount) so settings changes can be persisted.`
+    : base;
+};
+
 const writeRawConfiguration = async (raw: Record<string, unknown>): Promise<void> => {
   const path = getConfigurationPath();
   try {
@@ -70,9 +82,7 @@ const writeRawConfiguration = async (raw: Record<string, unknown>): Promise<void
   } catch (cause) {
     throw new TRPCError({
       code: 'INTERNAL_SERVER_ERROR',
-      message: `Could not write the configuration file at ${path}: ${
-        cause instanceof Error ? cause.message : String(cause)
-      }`,
+      message: writeErrorMessage(path, cause),
       cause,
     });
   }
@@ -188,17 +198,7 @@ export const appRouter = t.router({
         // `auth` / `oidc` in the file are left untouched on purpose.
 
         const next = { ...raw, settings: mergedSettings };
-        try {
-          await writeFile(path, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
-        } catch (cause) {
-          throw new TRPCError({
-            code: 'INTERNAL_SERVER_ERROR',
-            message: `Could not write the configuration file at ${path}: ${
-              cause instanceof Error ? cause.message : String(cause)
-            }`,
-            cause,
-          });
-        }
+        await writeRawConfiguration(next);
         return { ok: true as const, config: await readSanitizedConfiguration() };
         },
       ),
