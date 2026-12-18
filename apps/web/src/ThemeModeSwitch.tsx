@@ -35,11 +35,11 @@ const ThemeModeSwitch = ({
 } = {}) => {
   const { mode: currentMode, setMode } = useThemeMode();
   const nextMode = NEXT_MODE[currentMode];
-  const label = `Switch to ${MODE_LABEL[nextMode].toLowerCase()} (T)`;
+  const label = `Switch to ${MODE_LABEL[nextMode].toLowerCase()} (M)`;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 't' && event.key !== 'T') return;
+      if (event.key !== 'm' && event.key !== 'M') return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       const isTyping =

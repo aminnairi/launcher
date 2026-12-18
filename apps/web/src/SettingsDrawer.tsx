@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -50,6 +50,27 @@ const SettingsDrawer = ({
 }) => {
   const mountKey = useRemountOnOpen(open);
   const queryClient = useQueryClient();
+  // Swipe-to-close on the drawer itself: a right-to-left swipe
+  // (finger moving right → left, dx < 0) closes Settings. Handled
+  // here because touches on the drawer paper (a portal) may never
+  // reach the home-screen touch handlers in App.
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (event: React.TouchEvent): void => {
+    const touch = event.touches[0];
+    if (touch !== undefined) touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+  const onTouchEnd = (event: React.TouchEvent): void => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (start === null || touch === undefined) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (dx <= -64 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      vibrate();
+      onClose();
+    }
+  };
   const configuration = useQuery({
     queryKey: ['configuration'],
     queryFn: () => trpc.configuration.query(),
@@ -169,7 +190,12 @@ const SettingsDrawer = ({
       }}
       aria-label="Settings"
     >
-      <Stack key={mountKey} sx={{ height: '100%' }}>
+      <Stack
+        key={mountKey}
+        sx={{ height: '100%' }}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
         <Stack spacing={3} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
           {configuration.isPending ? (
             <Typography color="text.secondary">Loading settings…</Typography>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import {
   Button,
@@ -16,8 +16,16 @@ import Cancel from '@mui/icons-material/Cancel';
  * Registers the service worker and, when a new version is waiting
  * (`needRefresh`), shows a dialog that cannot be dismissed by clicking
  * outside or pressing Escape — only the Update/Cancel buttons close it.
+ *
+ * Whenever the dialog pops up, `onUpdateAvailable` fires so the app
+ * can close every drawer/dialog underneath it (the update dialog is
+ * modal and non-dismissable, so nothing may remain open below it).
  */
-const PwaUpdateDialog = () => {
+const PwaUpdateDialog = ({
+  onUpdateAvailable,
+}: {
+  onUpdateAvailable?: () => void;
+} = {}) => {
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
@@ -37,6 +45,14 @@ const PwaUpdateDialog = () => {
   }
 
   const open = needRefresh && !dismissed;
+
+  // Fire once per pop-up (latest-callback ref avoids re-firing when
+  // the parent re-renders with a fresh closure while open).
+  const onUpdateAvailableRef = useRef(onUpdateAvailable);
+  onUpdateAvailableRef.current = onUpdateAvailable;
+  useEffect(() => {
+    if (open) onUpdateAvailableRef.current?.();
+  }, [open]);
 
   return (
     <Dialog

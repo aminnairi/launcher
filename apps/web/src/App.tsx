@@ -36,6 +36,7 @@ import CalendarMonth from '@mui/icons-material/CalendarMonth';
 import Calculate from '@mui/icons-material/Calculate';
 import Schedule from '@mui/icons-material/Schedule';
 import WbSunny from '@mui/icons-material/WbSunny';
+import Download from '@mui/icons-material/Download';
 import Background from './Background.tsx';
 import AuthButton, { LocalLoginForm } from './AuthButton.tsx';
 import BatteryStatus from './BatteryStatus.tsx';
@@ -49,6 +50,7 @@ import SettingsDrawer from './SettingsDrawer.tsx';
 import { vibrate } from './vibrate.ts';
 import WeatherWidget from './WeatherWidget.tsx';
 import WorldClocksDrawer from './WorldClocksDrawer.tsx';
+import type { ClocksTab } from './WorldClocksDrawer.tsx';
 import CreateEntryDialog from './CreateEntryDialog.tsx';
 import type { CreatedEntry } from './CreateEntryDialog.tsx';
 import SpeedDialMenu from './SpeedDialMenu.tsx';
@@ -56,6 +58,7 @@ import { trpc } from './trpc.ts';
 import type { FadeProps } from '@mui/material/Fade';
 import folderViewTransitionName from './folderViewTransitionName.ts';
 import withViewTransition from './withViewTransition.ts';
+import usePwaInstall from './usePwaInstall.ts';
 import type { ApplicationConfiguration, EntryConfiguration } from '@aminnairi/launcher-server/config';
 
 
@@ -316,15 +319,27 @@ const BUILTIN_APPS = [
   { id: 'clocks', label: 'Clocks', keywords: 'clocks clock time timezone hours', Icon: Schedule },
 ] as const;
 
-type BuiltinAppId = (typeof BUILTIN_APPS)[number]['id'];
+type BuiltinAppId = (typeof BUILTIN_APPS)[number]['id'] | 'install';
 
 /** Keyboard shortcut that opens each built-in app (shown in tooltips). */
-const BUILTIN_SHORTCUTS: Record<BuiltinAppId, string> = {
+const BUILTIN_SHORTCUTS: Record<BuiltinAppId, string | undefined> = {
   settings: 'S',
   weather: 'W',
   calendar: 'D',
   clocks: 'H',
   calculator: 'C',
+  install: undefined,
+};
+
+/** "Install app" tile: built in like the System apps, but only shown
+ *  while the launcher is not installed yet (see usePwaInstall). It is
+ *  appended last in the System folder. */
+const INSTALL_APPLICATION: BuiltinApplication = {
+  kind: 'builtin',
+  id: 'install',
+  name: 'Install app',
+  keywords: 'install app home screen pwa add to home screen',
+  Icon: Download,
 };
 
 /** A built-in app, modeled exactly like a config app (name + icon) plus its action id. */
@@ -716,13 +731,13 @@ const filterEntries = (
 
 /** Drawers addressable (and deep-linkable) via `?drawer=<id>` in the URL.
  *  This is what the manifest `shortcuts` target, e.g. `/?drawer=calculator`. */
-type DrawerId = 'weather' | 'calendar' | 'clocks' | 'calculator';
+type DrawerId = 'weather' | 'calendar' | 'clocks' | 'chrono' | 'timer' | 'calculator';
 
 const DRAWER_PARAM = 'drawer';
 
 const drawerFromSearch = (search: string): DrawerId | null => {
   const value = new URLSearchParams(search).get(DRAWER_PARAM);
-  return value === 'weather' || value === 'calendar' || value === 'clocks' || value === 'calculator'
+  return value === 'weather' || value === 'calendar' || value === 'clocks' || value === 'chrono' || value === 'timer' || value === 'calculator'
     ? value
     : null;
 };
@@ -747,7 +762,12 @@ function App() {
   const [openFolder, setOpenFolder] = useState<UnifiedFolder | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(initialDrawer === 'calendar');
   const [calculatorOpen, setCalculatorOpen] = useState(initialDrawer === 'calculator');
-  const [clocksOpen, setClocksOpen] = useState(initialDrawer === 'clocks');
+  const [clocksOpen, setClocksOpen] = useState(
+    initialDrawer === 'clocks' || initialDrawer === 'chrono' || initialDrawer === 'timer',
+  );
+  const [clocksTab, setClocksTab] = useState<ClocksTab>(
+    initialDrawer === 'chrono' ? 'stopwatch' : initialDrawer === 'timer' ? 'timer' : 'clocks',
+  );
   const [weatherOpen, setWeatherOpen] = useState(initialDrawer === 'weather');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -762,6 +782,7 @@ function App() {
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   const standaloneQuery = useMediaQuery('(display-mode: standalone)');
   const sameTabNavigation = coarsePointer && standaloneQuery;
+  const { canInstall, install } = usePwaInstall();
   const [createKind, setCreateKind] = useState<'app' | 'folder' | null>(null);
   /** When set, creation targets this folder (its empty-folder add tile). */
   const [createFolderName, setCreateFolderName] = useState<string | null>(null);
@@ -822,6 +843,21 @@ function App() {
     setOpenFolder(null);
   };
 
+  /**
+   * Close every overlay — drawers, folder, search and the create /
+   * edit / delete dialogs — so nothing remains open underneath the
+   * (non-dismissable) new-version dialog when it pops up. Drawers
+   * also close their own internal dialogs on close.
+   */
+  const closeAllOverlays = (): void => {
+    closeAllDrawers();
+    closeSearch();
+    setCreateKind(null);
+    setCreateFolderName(null);
+    setEditing(null);
+    setPendingDelete(null);
+  };
+
   /** Open exactly the URL-requested drawer (or none), closing the rest —
    *  used for launch-queue deliveries and back/forward navigation. */
   const applyDrawer = (drawer: DrawerId | null): void => {
@@ -831,7 +867,9 @@ function App() {
     switch (drawer) {
       case 'weather': setWeatherOpen(true); break;
       case 'calendar': setCalendarOpen(true); break;
-      case 'clocks': setClocksOpen(true); break;
+      case 'clocks': setClocksTab('clocks'); setClocksOpen(true); break;
+      case 'chrono': setClocksTab('stopwatch'); setClocksOpen(true); break;
+      case 'timer': setClocksTab('timer'); setClocksOpen(true); break;
       case 'calculator': setCalculatorOpen(true); break;
       case null: break;
     }
@@ -847,7 +885,11 @@ function App() {
       : calendarOpen
         ? 'calendar'
         : clocksOpen
-          ? 'clocks'
+          ? clocksTab === 'stopwatch'
+            ? 'chrono'
+            : clocksTab === 'timer'
+              ? 'timer'
+              : 'clocks'
           : calculatorOpen
             ? 'calculator'
             : null;
@@ -857,7 +899,7 @@ function App() {
     const next = `${url.pathname}${url.search}${url.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) window.history.replaceState(window.history.state, '', next);
-  }, [weatherOpen, calendarOpen, clocksOpen, calculatorOpen]);
+  }, [weatherOpen, calendarOpen, clocksOpen, calculatorOpen, clocksTab]);
 
   // A manifest shortcut clicked while the installed app is already open
   // arrives via the Launch Queue (our `launch_handler: focus-existing`)
@@ -890,9 +932,21 @@ function App() {
           target.tagName === 'TEXTAREA' ||
           target.isContentEditable);
       // While the calculator is open, its own keyboard handling owns
-      // digits/operators (incl. "/" and "c"); global shortcuts pause.
-      if (!isTyping && !calculatorOpen && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // digits/operators (incl. "/" and "c") — those keys do nothing
+      // here. Every other global shortcut closes the calculator and
+      // applies (its drawer branch's closeAllDrawers closes the rest).
+      if (!isTyping && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const key = event.key.toLowerCase();
+        if (calculatorOpen) {
+          const calculatorKey =
+            /^[0-9]$/.test(key) ||
+            key === '.' || key === '+' || key === '-' || key === '*' ||
+            key === 'x' || key === '/' || key === '%' || key === '=' ||
+            key === 'c' ||
+            event.key === 'Enter' || event.key === 'Backspace' || event.key === 'Escape';
+          if (calculatorKey) return;
+          setCalculatorOpen(false);
+        }
         // Drawer/search changes apply directly (no view transition):
         // VT snapshots layer named folder tiles above the sliding
         // drawer mid-animation. VT is reserved for the folder morph.
@@ -920,9 +974,19 @@ function App() {
           closeAllDrawers();
           if (!wasOpen) setCalculatorOpen(true);
         } else if (key === 'h') {
-          const wasOpen = clocksOpen;
+          // H toggles the Clocks tab: focused on it -> close the
+          // drawer; open on Chrono/Timer (or closed) -> focus Clocks.
+          const wasFocused = clocksOpen && clocksTab === 'clocks';
           closeAllDrawers();
-          if (!wasOpen) setClocksOpen(true);
+          if (!wasFocused) { setClocksTab('clocks'); setClocksOpen(true); }
+        } else if (key === 'j') {
+          const wasOpen = clocksOpen && clocksTab === 'stopwatch';
+          closeAllDrawers();
+          if (!wasOpen) { setClocksTab('stopwatch'); setClocksOpen(true); }
+        } else if (key === 't') {
+          const wasOpen = clocksOpen && clocksTab === 'timer';
+          closeAllDrawers();
+          if (!wasOpen) { setClocksTab('timer'); setClocksOpen(true); }
         } else if (key === 's') {
           const wasOpen = settingsOpen;
           closeAllDrawers();
@@ -953,7 +1017,7 @@ function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, editMode, createKind, editing, pendingDelete, weatherOpen, calendarOpen, calculatorOpen, clocksOpen, settingsOpen]);
+  }, [searchOpen, editMode, createKind, editing, pendingDelete, weatherOpen, calendarOpen, calculatorOpen, clocksOpen, clocksTab, settingsOpen]);
 
   const configuration = useQuery({
     queryKey: ['configuration'],
@@ -975,9 +1039,12 @@ function App() {
   const searchEngineTemplate = configuration.data?.settings.searchEngine;
 
   // Config entries plus the always-present System folder, treated uniformly.
+  const systemEntry: UnifiedFolder = canInstall
+    ? { ...SYSTEM_ENTRY, applications: [...SYSTEM_ENTRY.applications, INSTALL_APPLICATION] }
+    : SYSTEM_ENTRY;
   const entriesWithSystem: ReadonlyArray<UnifiedEntry> =
     configuration.data !== undefined
-      ? [...configuration.data.applications, SYSTEM_ENTRY]
+      ? [...configuration.data.applications, systemEntry]
       : [];
 
   const queryClient = useQueryClient();
@@ -1191,6 +1258,15 @@ function App() {
         break;
       case 'clocks':
         setClocksOpen(true);
+        break;
+      case 'install':
+        void install().then((shown) => {
+          if (!shown) {
+            setEntryActionError(
+              'Use your browser menu to install this app (desktop: Install app; iPhone/iPad: Share, then Add to Home Screen).',
+            );
+          }
+        });
         break;
     }
   };
@@ -1652,8 +1728,10 @@ function App() {
         open={clocksOpen}
         onClose={() => setClocksOpen(false)}
         clocks={configuration.data?.settings.clocks ?? []}
+        tab={clocksTab}
+        onTabChange={setClocksTab}
       />
-      <PwaUpdateDialog />
+      <PwaUpdateDialog onUpdateAvailable={closeAllOverlays} />
     </Box>
   );
 }

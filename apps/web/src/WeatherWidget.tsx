@@ -360,6 +360,15 @@ const WeatherWidget = ({
     setWasOpenForReset(open);
     if (open) setExpandedIndex(0);
   }
+  // Closing this drawer also closes its add/remove dialogs (they are
+  // siblings of the Drawer, so they would otherwise stay open above
+  // whatever opened next — e.g. the new-version dialog).
+  useEffect(() => {
+    if (!open) {
+      setAddOpen(false);
+      setPendingRemove(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return undefined;

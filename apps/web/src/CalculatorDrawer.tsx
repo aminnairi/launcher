@@ -110,8 +110,9 @@ const CalculatorDrawer = ({
   // Backspace to delete, "c" to clear, Esc to close, Ctrl/Cmd+C/V to
   // copy the display to / paste a number from the clipboard. Handled keys are
   // preventDefaulted so they neither type into focused controls nor
-  // fall through to app shortcuts (the app also pauses its shortcuts
-  // while the calculator is open).
+  // fall through to app shortcuts (the app skips its global shortcuts
+  // for these keys while the calculator is open; other shortcut keys
+  // close the calculator and apply).
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent): void => {

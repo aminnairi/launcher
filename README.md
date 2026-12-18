@@ -25,7 +25,7 @@
 - **Background** — random Unsplash mountain photo (or your own image URL), optionally blurred, configured in settings
 - **PWA** — installable, offline-capable shell; a non-dismissable **“New Version”** dialog appears when an update is ready
 - **OIDC sign-in** — optional; secure server-side login page shown instead of the apps when signed out
-- **Themes** — a full shadcn/ui-style theme (matched to shadcn’s neutral tokens, radius and component dimensions) in light, dark and system-auto variants; toggle button (or press `T`) cycles them, persisted in your browser
+- **Themes** — a full shadcn/ui-style theme (matched to shadcn’s neutral tokens, radius and component dimensions) in light, dark and system-auto variants; toggle button (or press `M`) cycles them, persisted in your browser
 - **Battery & connectivity indicators** — charge level/charging state and online/offline status at a glance
 
 ## 🚀 Getting started
@@ -153,7 +153,7 @@ Everything is driven by **`apps/server/config.json`** (see `apps/server/config.e
 | `settings.weather[]` | Weather locations (`latitude`/`longitude`/`label`), shown as collapsibles in the weather drawer — a single object also works (browser geolocation is prepended when granted) |
 | `settings.clocks[]` | World clocks shown in the clocks drawer (`name` + IANA `timeZone`) |
 | `settings.auth` | `"oidc"` registration (register `<origin>/auth/callback` with your provider) or `"local"` with `email` + `password`; omit both to disable login. Legacy `settings.oidc` still works |
-| System folder | Always-present **System** folder tile containing the **Settings**, **Weather**, **Calendar**, **Clocks** and **Calculator** system apps; opening Settings shows the live settings editor (search engine, background, top-bar icons) that writes back to `config.json` on save and **cannot** change authentication; weather locations are added from the weather drawer and world clocks from the clocks drawer (add/remove there too). Apps and folders are managed with the speed dial (bottom-right): **New app** / **New folder** open a creation dialog, and **Edit mode** reveals a delete button under every app/folder (including inside folders, with confirmation); the red ✕ stops edit mode |
+| System folder | Always-present **System** folder tile containing the **Settings**, **Weather**, **Calendar**, **Clocks** and **Calculator** system apps, plus an **Install app** tile last while the launcher isn't installed yet (triggers the browser's install prompt; disappears once installed); opening Settings shows the live settings editor (search engine, background, top-bar icons) that writes back to `config.json` on save and **cannot** change authentication; weather locations are added from the weather drawer and world clocks from the clocks drawer (add/remove there too). Apps and folders are managed with the speed dial (bottom-right): **New app** / **New folder** open a creation dialog, and **Edit mode** reveals a delete button under every app/folder (including inside folders, with confirmation); the red ✕ stops edit mode |
 
 The file is validated on the server: if it doesn't match the expected shape, the error banner in the app (and the server log) explains exactly what's wrong — fix the file and reload, no restart needed.
 
@@ -166,7 +166,7 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | `/` | Open the search bar (filters apps/folders live) |
 | `Esc` | Close search / clear the term |
 | `Enter` (no matches) | Search the web with the configured search engine |
-| `T` | Cycle theme: shadcn light → shadcn dark → system (auto) |
+| `M` | Cycle theme/mode: shadcn light → shadcn dark → system (auto) |
 | Click hours | World-clocks drawer (left) |
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |
@@ -176,8 +176,10 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | `E` | Toggle edit mode (per-tile edit/delete buttons; `Esc` also exits) |
 | `C` | Toggle calculator drawer (system app) |
 | `D` | Toggle calendar drawer (system app) |
-| `?drawer=weather\|calendar\|clocks\|calculator` URL | Open that drawer on load (also the targets of the installed PWA's long-press shortcuts); the parameter is kept in sync as drawers open/close |
-| `H` | Toggle world-clocks drawer |
+| `?drawer=weather\|calendar\|clocks\|chrono\|timer\|calculator` URL | Open that drawer on load (also the targets of the installed PWA's long-press shortcuts); the parameter is kept in sync as drawers open/close |
+| `H` | Toggle the Clocks tab (focuses it when the drawer is open on Chrono/Timer; closes the drawer when already on Clocks) |
+| `J` | Toggle Chrono (stopwatch tab of the clocks drawer) |
+| `T` | Toggle Timer tab of the clocks drawer |
 | `S` | Toggle settings drawer |
 
 ## 🔒 Sign-in (OIDC, optional)
