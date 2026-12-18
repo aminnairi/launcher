@@ -169,12 +169,16 @@ const ApplicationTile = ({
   application,
   onDelete,
   onEdit,
+  tabbable = true,
 }: {
   application: ApplicationConfiguration;
   /** When set (edit mode), an edit button is shown below the tile. */
   onEdit?: () => void;
   /** When set (edit mode), a delete button is shown below the tile. */
   onDelete?: () => void;
+  /** Top-level apps leave the tab order in edit mode (in-folder apps
+   *  and folders stay tabbable). */
+  tabbable?: boolean;
 }) => {
   return (
     <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
@@ -188,11 +192,17 @@ const ApplicationTile = ({
         {application.name}
       </Typography>
       <ButtonBase
-        component="a"
-        href={application.url}
-        onClick={() => vibrate()}
-        target="_blank"
-        rel="noreferrer noopener"
+        // In edit mode apps are not navigable (their edit/delete buttons
+        // below are the actions); folders remain clickable to enter them.
+        component={onEdit !== undefined || onDelete !== undefined ? 'button' : 'a'}
+        href={onEdit !== undefined || onDelete !== undefined ? undefined : application.url}
+        onClick={(event: { preventDefault: () => void }) => {
+          if (onEdit !== undefined || onDelete !== undefined) event.preventDefault();
+          else vibrate();
+        }}
+        target={onEdit !== undefined || onDelete !== undefined ? undefined : '_blank'}
+        rel={onEdit !== undefined || onDelete !== undefined ? undefined : 'noreferrer noopener'}
+        tabIndex={tabbable ? undefined : -1}
         aria-label={`${application.name}: ${application.url}`}
         sx={(theme) => ({
           width: '100%',
@@ -512,14 +522,22 @@ const BuiltInTile = ({
   </Stack>
 );
 
-/** App-shaped tile shown in an empty folder to add its first app. */
-const AddAppTile = ({ onClick }: { onClick: () => void }) => (
+/** App-shaped tile at the end of a folder's list to add an app to it.
+ *  In edit mode it stays clickable but leaves the tab order. */
+const AddAppTile = ({
+  onClick,
+  focusable = true,
+}: {
+  onClick: () => void;
+  focusable?: boolean;
+}) => (
   <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
     <Typography variant="body2" align="center" noWrap title="Add app" sx={{ width: '100%', fontWeight: 500, color: 'text.primary', textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>
       Add app
     </Typography>
     <ButtonBase
       onClick={() => { vibrate(); onClick(); }}
+      tabIndex={focusable ? undefined : -1}
       aria-label="Add app to this folder"
       sx={(theme) => ({
         width: '100%',
@@ -614,9 +632,12 @@ const FolderDialog = ({
                     sx: { fontSize: { xs: 36, sm: 48 } },
                   })}
                   onClick={() => {
-                    // runBuiltin closes the folder itself, inside its own
-                    // single view transition; closing here too would start
-                    // a second, competing transition in the same click.
+                    // In edit mode built-in apps are not activatable either
+                    // (folders stay clickable; see FolderTile).
+                    if (editMode) return;
+                    // runBuiltin closes the folder itself; closing here too
+                    // would start a second, competing transition in the
+                    // same click.
                     if (onOpenBuiltin !== undefined) onOpenBuiltin(application.id);
                     else onClose();
                   }}
@@ -639,7 +660,7 @@ const FolderDialog = ({
               ),
             )}
             {displayedFolder.builtin !== true && onAddApplication !== undefined && (
-              <AddAppTile onClick={() => onAddApplication(displayedFolder)} />
+              <AddAppTile onClick={() => onAddApplication(displayedFolder)} focusable={!editMode} />
             )}
           </Box>
         </DialogContent>
@@ -1483,6 +1504,7 @@ function App() {
                   application={entry}
                   onEdit={onEdit}
                   onDelete={onDelete}
+                  tabbable={!editMode}
                 />
               );
             })}
