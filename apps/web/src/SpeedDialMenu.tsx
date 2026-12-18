@@ -35,8 +35,12 @@ const SpeedDialMenu = ({
   // static label instead, so titles are visible as soon as the dial opens.
   // Static (touch) labels omit the keyboard shortcut hint.
   const touchOnly = useMediaQuery('(hover: none)');
-  const actionSlotPropsFor = (label: string) =>
-    touchOnly ? { tooltip: { open: true, title: label } } : undefined;
+  const actionSlotPropsFor = (label: string) => ({
+    // Actions join the tab order only while visible (dial open);
+    // MUI otherwise hardcodes tabIndex=-1 on action FABs.
+    fab: { tabIndex: open ? 0 : -1 },
+    ...(touchOnly ? { tooltip: { open: true, title: label } } : {}),
+  });
 
   if (editMode) {
     return (
