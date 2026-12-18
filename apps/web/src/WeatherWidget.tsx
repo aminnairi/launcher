@@ -321,10 +321,14 @@ const WeatherWidget = ({
   locations,
   open: openProp,
   onOpenChange,
+  hideIndicator = false,
 }: {
   locations: ReadonlyArray<WeatherLocation>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Hide the top-bar indicator button (settings.topbar.weather=false);
+   *  the drawer itself stays reachable via shortcut/deep link. */
+  hideIndicator?: boolean;
 }) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
@@ -444,19 +448,21 @@ const WeatherWidget = ({
 
   return (
     <>
-      <Tooltip title="Weather (W)" placement="bottom" arrow>
-        <ButtonBase
-          onClick={() => { vibrate(); setOpen(true); }}
-          aria-label="Open weather details (W)"
-          sx={{ borderRadius: 2, px: 1, py: 0.5 }}
-        >
-          {primary !== undefined ? (
-            <WeatherIndicator location={primary} />
-          ) : (
-            <CircularProgress size={18} />
-          )}
-        </ButtonBase>
-      </Tooltip>
+      {!hideIndicator && (
+        <Tooltip title="Weather (W)" placement="bottom" arrow>
+          <ButtonBase
+            onClick={() => { vibrate(); setOpen(true); }}
+            aria-label="Open weather details (W)"
+            sx={{ borderRadius: 2, px: 1, py: 0.5 }}
+          >
+            {primary !== undefined ? (
+              <WeatherIndicator location={primary} />
+            ) : (
+              <CircularProgress size={18} />
+            )}
+          </ButtonBase>
+        </Tooltip>
+      )}
 
       <Drawer
         anchor="right"

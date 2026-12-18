@@ -1310,25 +1310,29 @@ function App() {
             />
           ) : (
             <>
-              <Tooltip title="World clocks (H)" placement="bottom" arrow>
-                <ButtonBase
-                  onClick={() => { vibrate(); setClocksOpen(true); }}
-                  aria-label="Open world clocks (H)"
-                  sx={{ borderRadius: 1, px: { xs: 0.25, sm: 1 }, py: 0.5 }}
-                >
-                  <CurrentTime />
-                </ButtonBase>
-              </Tooltip>
-              <Box sx={{ flexGrow: 1, textAlign: 'center' }}>
-                <Tooltip title="Calendar (D)" placement="bottom" arrow>
+              {configuration.data?.settings.topbar?.clocks !== false && (
+                <Tooltip title="World clocks (H)" placement="bottom" arrow>
                   <ButtonBase
-                    onClick={() => { vibrate(); setCalendarOpen(true); }}
-                    aria-label="Open calendar (D)"
+                    onClick={() => { vibrate(); setClocksOpen(true); }}
+                    aria-label="Open world clocks (H)"
                     sx={{ borderRadius: 1, px: { xs: 0.25, sm: 1 }, py: 0.5 }}
                   >
-                    <CurrentDate />
+                    <CurrentTime />
                   </ButtonBase>
                 </Tooltip>
+              )}
+              <Box sx={{ flexGrow: 1, textAlign: 'center' }}>
+                {configuration.data?.settings.topbar?.calendar !== false && (
+                  <Tooltip title="Calendar (D)" placement="bottom" arrow>
+                    <ButtonBase
+                      onClick={() => { vibrate(); setCalendarOpen(true); }}
+                      aria-label="Open calendar (D)"
+                      sx={{ borderRadius: 1, px: { xs: 0.25, sm: 1 }, py: 0.5 }}
+                    >
+                      <CurrentDate />
+                    </ButtonBase>
+                  </Tooltip>
+                )}
               </Box>
               <Box
                 sx={{
@@ -1350,10 +1354,11 @@ function App() {
                   open={weatherOpen}
                   onOpenChange={setWeatherOpen}
                   locations={configuration.data?.settings.weather ?? []}
+                  hideIndicator={configuration.data?.settings.topbar?.weather === false}
                 />
-                <OnlineStatus />
-                <BatteryStatus />
-                <ThemeModeSwitch />
+                {configuration.data?.settings.topbar?.online !== false && <OnlineStatus />}
+                {configuration.data?.settings.topbar?.battery !== false && <BatteryStatus />}
+                <ThemeModeSwitch hidden={configuration.data?.settings.topbar?.theme === false} />
                 <AuthButton oidc={authSettings !== undefined ? { label: authSettings.type === 'oidc' ? authSettings.label : 'Sign in' } : undefined} user={auth.data ?? null} />
               </Box>
             </>

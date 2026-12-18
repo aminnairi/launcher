@@ -26,7 +26,13 @@ const MODE_LABEL: Readonly<Record<ThemeMode, string>> = {
  * resolve to the shadcn theme (light/dark token sets). The choice is
  * persisted in localStorage by the provider in main.tsx.
  */
-const ThemeModeSwitch = () => {
+const ThemeModeSwitch = ({
+  hidden = false,
+}: {
+  /** Visually hide the button (settings.topbar.theme=false) without
+   *  unmounting: the "T" shortcut must keep working while hidden. */
+  hidden?: boolean;
+} = {}) => {
   const { mode: currentMode, setMode } = useThemeMode();
   const nextMode = NEXT_MODE[currentMode];
   const label = `Switch to ${MODE_LABEL[nextMode].toLowerCase()} (T)`;
@@ -47,6 +53,8 @@ const ThemeModeSwitch = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [nextMode, setMode]);
+
+  if (hidden) return null;
 
   return (
     <Tooltip title={label} placement="bottom" arrow>
