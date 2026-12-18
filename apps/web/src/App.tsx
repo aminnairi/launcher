@@ -20,6 +20,7 @@ import {
   Toolbar,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Apps from '@mui/icons-material/Apps';
@@ -170,6 +171,7 @@ const ApplicationTile = ({
   onDelete,
   onEdit,
   tabbable = true,
+  sameTab = false,
 }: {
   application: ApplicationConfiguration;
   /** When set (edit mode), an edit button is shown below the tile. */
@@ -179,6 +181,10 @@ const ApplicationTile = ({
   /** Top-level apps leave the tab order in edit mode (in-folder apps
    *  and folders stay tabbable). */
   tabbable?: boolean;
+  /** Open in this tab (touch device running the installed app, where
+   *  same-tab lets Android route to an installed target app) instead
+   *  of a new window. */
+  sameTab?: boolean;
 }) => {
   return (
     <Stack spacing={1} sx={{ minWidth: 0, alignItems: 'center' }}>
@@ -203,6 +209,8 @@ const ApplicationTile = ({
           if (onEdit !== undefined || onDelete !== undefined) event.preventDefault();
           else vibrate();
         }}
+        target={sameTab || onEdit !== undefined || onDelete !== undefined ? undefined : '_blank'}
+        rel={sameTab || onEdit !== undefined || onDelete !== undefined ? undefined : 'noreferrer noopener'}
         tabIndex={tabbable ? undefined : -1}
         aria-label={`${application.name}: ${application.url}`}
         sx={(theme) => ({
@@ -565,6 +573,7 @@ const FolderDialog = ({
   onDeleteApplication,
   onEditApplication,
   onAddApplication,
+  sameTab = false,
 }: {
   folder: UnifiedFolder | null;
   onClose: () => void;
@@ -576,6 +585,8 @@ const FolderDialog = ({
   onEditApplication?: (folder: UnifiedFolder, application: ApplicationConfiguration) => void;
   /** Shown as an app-like tile at the end of a config folder's list. */
   onAddApplication?: (folder: UnifiedFolder) => void;
+  /** Same-tab navigation for tiles (touch + installed launcher). */
+  sameTab?: boolean;
 }) => {
   // Keep rendering the last folder while the exit zoom-out runs, otherwise
   // the dialog would empty out as soon as `folder` becomes null.
@@ -647,6 +658,7 @@ const FolderDialog = ({
                 <ApplicationTile
                   key={`${application.name}-${application.url}`}
                   application={application}
+                  sameTab={sameTab}
                   onEdit={
                     editMode && onEditApplication !== undefined
                       ? () => onEditApplication(displayedFolder, application)
@@ -1206,12 +1218,12 @@ function App() {
             actions.push(
               isBuiltinApplication(child)
                 ? () => runBuiltin(child.id)
-                : () => { window.location.assign(child.url); },
+                : () => { if (sameTabNavigation) window.location.assign(child.url); else window.open(child.url, '_blank', 'noopener,noreferrer'); },
             );
           }
         }
       } else {
-        actions.push(() => { window.location.assign(entry.url); });
+        actions.push(() => { if (sameTabNavigation) window.location.assign(entry.url); else window.open(entry.url, '_blank', 'noopener,noreferrer'); });
       }
     }
     const first = actions[0];
@@ -1571,6 +1583,7 @@ function App() {
                   onEdit={onEdit}
                   onDelete={onDelete}
                   tabbable={!editMode}
+                  sameTab={sameTabNavigation}
                 />
               );
             })}
@@ -1585,6 +1598,7 @@ function App() {
         editMode={editMode}
         onDeleteApplication={deleteFolderApplication}
         onEditApplication={startEditFolderApplication}
+        sameTab={sameTabNavigation}
         onAddApplication={(folder) => {
           setCreateFolderName(folder.name);
           setCreateKind('app');
