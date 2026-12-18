@@ -169,6 +169,7 @@ Environment variables you can set on the container: `PORT`, and `OIDC_ISSUER` / 
 | `Enter` (in search, no matches) | Search the web with the configured search engine |
 | `Enter` (in a dialog form) | Submit: create the app/folder, add a world clock, or add a weather location |
 | `M` | Cycle theme/mode: shadcn light → shadcn dark → system (auto) |
+| `U` / `C` (new-version dialog, desktop only) | Update now (skip waiting) / cancel the pending update until the next reload |
 | Click hours | World-clocks drawer (left) |
 | Click date | Calendar drawer (top) |
 | Click weather | Weather details drawer (right) |

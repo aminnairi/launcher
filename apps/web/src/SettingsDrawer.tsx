@@ -10,6 +10,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import RestartAlt from '@mui/icons-material/RestartAlt';
 import Save from '@mui/icons-material/Save';
 import { trpc } from './trpc.ts';
 import { vibrate } from './vibrate.ts';
@@ -163,6 +164,25 @@ const SettingsDrawer = ({
   });
   const isDirty = initialSnapshot !== null && currentSnapshot !== initialSnapshot;
 
+  // Revert unsaved local changes back to the settings as loaded
+  // (the snapshot taken when the drawer initialized / last saved).
+  const reset = (): void => {
+    if (initialSnapshot === null) return;
+    vibrate();
+    const initial = JSON.parse(initialSnapshot) as {
+      searchEngine: string;
+      backgroundImage: string;
+      blur: boolean;
+      topbar: Record<TopbarToggleKey, boolean>;
+    };
+    setSearchEngine(initial.searchEngine);
+    setBackgroundImage(initial.backgroundImage);
+    setBlur(initial.blur);
+    setTopbarVisibility(initial.topbar);
+    setFieldErrors({});
+    setSaved(false);
+  };
+
   const save = (): void => {
     vibrate();
     mutation.mutate({
@@ -305,17 +325,31 @@ const SettingsDrawer = ({
           {saved && !mutation.isPending && (
             <Alert severity="success">Saved — settings written to config.json.</Alert>
           )}
-          <Button
-            variant="contained"
-            startIcon={<Save />}
-            onClick={save}
-            disabled={
-              mutation.isPending || configuration.isPending || configuration.isError || !isDirty
-            }
-            sx={{ alignSelf: 'stretch' }}
-          >
+          <Stack direction="row" spacing={1}>
+            <Button
+              variant="outlined"
+              color="warning"
+              startIcon={<RestartAlt />}
+              onClick={reset}
+              disabled={
+                mutation.isPending || configuration.isPending || configuration.isError || !isDirty
+              }
+              sx={{ flexGrow: 1, bgcolor: 'transparent', '&:hover': { bgcolor: 'transparent' } }}
+            >
+              Reset settings
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={<Save />}
+              onClick={save}
+              disabled={
+                mutation.isPending || configuration.isPending || configuration.isError || !isDirty
+              }
+              sx={{ flexGrow: 1 }}
+            >
             {mutation.isPending ? 'Saving…' : 'Save settings'}
-          </Button>
+            </Button>
+          </Stack>
         </Stack>
       </Stack>
     </Drawer>

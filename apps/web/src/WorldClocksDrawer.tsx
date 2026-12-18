@@ -134,6 +134,7 @@ const WorldClocksDrawer = ({
   clocks,
   tab: controlledTab,
   onTabChange,
+  onOpenTimer,
 }: {
   open: boolean;
   onClose: () => void;
@@ -142,6 +143,8 @@ const WorldClocksDrawer = ({
    *  internal state when uncontrolled. */
   tab?: ClocksTab;
   onTabChange?: (tab: ClocksTab) => void;
+  /** Open this drawer on the Timer tab (timer-done Snackbar click). */
+  onOpenTimer?: () => void;
 }) => {
   const queryClient = useQueryClient();
   const [internalTab, setInternalTab] = useState<ClocksTab>('clocks');
@@ -316,7 +319,7 @@ const WorldClocksDrawer = ({
             <StopwatchPanel />
           </Box>
           <Box hidden={tab !== 'timer'} sx={{ display: tab === 'timer' ? 'flex' : 'none', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}>
-            <TimerPanel />
+            <TimerPanel onOpenTimer={onOpenTimer} />
           </Box>
         </Stack>
       </Drawer>

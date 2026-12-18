@@ -101,7 +101,7 @@ const PRESETS: ReadonlyArray<{ label: string; minutes: number; seconds: number }
  * permission permitting, via the registered service worker) or shows
  * an in-app Snackbar (document focused).
  */
-const TimerPanel = () => {
+const TimerPanel = ({ onOpenTimer }: { onOpenTimer?: () => void }) => {
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(5);
   const [seconds, setSeconds] = useState(0);
@@ -112,6 +112,7 @@ const TimerPanel = () => {
   const [snackOpen, setSnackOpen] = useState(false);
   const [projectedEnd, setProjectedEnd] = useState<number | null>(null);
   const finishedRef = useRef(false);
+  const startButtonRef = useRef<HTMLButtonElement>(null);
   // Focus tracked live via window blur/focus + visibilitychange
   // (blur fires on desktop when another app/window takes focus even
   // though the document stays visible — the case document.hidden and
@@ -233,6 +234,13 @@ const TimerPanel = () => {
     setProjectedEnd(null);
   };
 
+  // Enter/Space on a wheel: start (or resume), then move focus to
+  // the Start/Pause button so Space can pause it right away.
+  const activateFromWheel = (): void => {
+    start();
+    startButtonRef.current?.focus({ preventScroll: true });
+  };
+
   const shownMs = running || remainingMs > 0 ? remainingMs : durationFromInputs();
 
   return (
@@ -243,13 +251,13 @@ const TimerPanel = () => {
       <Stack direction="row" spacing={1}>
         <WheelColumn label="Hours" value={hours} max={99} disabled={running} onChange={(value) => { setHours(value); setRemainingMs(0); setFinished(false);
         setSnackOpen(false);
-        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={() => start()} />
+        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={activateFromWheel} />
         <WheelColumn label="Minutes" value={minutes} max={59} disabled={running} onChange={(value) => { setMinutes(value); setRemainingMs(0); setFinished(false);
         setSnackOpen(false);
-        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={() => start()} />
+        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={activateFromWheel} />
         <WheelColumn label="Seconds" value={seconds} max={59} disabled={running} onChange={(value) => { setSeconds(value); setRemainingMs(0); setFinished(false);
         setSnackOpen(false);
-        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={() => start()} />
+        setPaused(false); setProjectedEnd(null); finishedRef.current = false; }} onActivate={activateFromWheel} />
       </Stack>
       <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5, justifyContent: 'center' }}>
         {PRESETS.map((preset) => (
@@ -270,6 +278,7 @@ const TimerPanel = () => {
       )}
       <Stack direction="row" spacing={1}>
         <Button
+          ref={startButtonRef}
           variant="contained"
           startIcon={running ? <Pause /> : <PlayArrow />}
           onClick={() => { if (running) { pause(); } else { start(); } }}
@@ -298,21 +307,22 @@ const TimerPanel = () => {
         onClose={() => setSnackOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-          {/* Neutral theme surface instead of filled `info`: the
-              shadcn palette only defines info.main, so filled/standard
-              alerts get a light-blue background with black text and a
-              white close action — incoherent in both modes. */}
+          {/* No close action; clicking the notification opens the
+              Timer tab. Neutral theme surface instead of filled
+              `info`: the shadcn palette only defines info.main, so
+              filled/standard alerts get a light-blue background with
+              black text — incoherent in both modes. */}
           <Alert
             severity="info"
             variant="outlined"
-            onClose={() => setSnackOpen(false)}
+            onClick={() => { vibrate(); setSnackOpen(false); onOpenTimer?.(); }}
             sx={{
+              cursor: 'pointer',
               whiteSpace: 'pre-wrap',
               bgcolor: 'background.paper',
               color: 'text.primary',
               borderColor: 'divider',
               '& .MuiAlert-icon': { color: 'info.main' },
-              '& .MuiAlert-action': { color: 'text.primary' },
             }}
           >
             Time&apos;s up!

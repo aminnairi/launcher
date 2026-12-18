@@ -15,7 +15,8 @@ import Cancel from '@mui/icons-material/Cancel';
 /**
  * Registers the service worker and, when a new version is waiting
  * (`needRefresh`), shows a dialog that cannot be dismissed by clicking
- * outside or pressing Escape — only the Update/Cancel buttons close it.
+ * outside or pressing Escape — only the Update/Cancel buttons close it
+ * (on desktop, `U` updates / skip-waits and `C` cancels).
  *
  * Whenever the dialog pops up, `onUpdateAvailable` fires so the app
  * can close every drawer/dialog underneath it (the update dialog is
@@ -54,6 +55,27 @@ const PwaUpdateDialog = ({
     if (open) onUpdateAvailableRef.current?.();
   }, [open]);
 
+  // Desktop only (fine pointer): while the dialog is up, `U` skips
+  // waiting and updates, `C` cancels (dismisses until next reload).
+  const isDesktop = typeof window !== 'undefined'
+    && window.matchMedia('(pointer: fine)').matches;
+  useEffect(() => {
+    if (!open || !isDesktop) return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 'u') {
+        event.preventDefault();
+        void updateServiceWorker(true);
+      } else if (key === 'c') {
+        event.preventDefault();
+        setDismissed(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, isDesktop, updateServiceWorker]);
+
   return (
     <Dialog
       open={open}
@@ -76,7 +98,7 @@ const PwaUpdateDialog = ({
       </DialogContent>
       <DialogActions>
         <Button onClick={() => setDismissed(true)} color="inherit" startIcon={<Cancel />}>
-          Cancel
+          Cancel{isDesktop ? ' (C)' : ''}
         </Button>
         <Button
           onClick={() => {
@@ -86,7 +108,7 @@ const PwaUpdateDialog = ({
           autoFocus
           startIcon={<Update />}
         >
-          Update
+          Update{isDesktop ? ' (U)' : ''}
         </Button>
       </DialogActions>
     </Dialog>

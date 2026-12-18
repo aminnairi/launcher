@@ -1730,6 +1730,7 @@ function App() {
         clocks={configuration.data?.settings.clocks ?? []}
         tab={clocksTab}
         onTabChange={setClocksTab}
+        onOpenTimer={() => { closeAllDrawers(); setClocksTab('timer'); setClocksOpen(true); }}
       />
       <PwaUpdateDialog onUpdateAvailable={closeAllOverlays} />
     </Box>
