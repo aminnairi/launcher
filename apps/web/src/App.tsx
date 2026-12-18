@@ -1130,10 +1130,19 @@ function App() {
         ? { ...e, applications: e.applications.map((child, j) => (j === childIndex ? entry : child)) }
         : e,
     );
-    // The open folder dialog holds a snapshot; close it so the grid
-    // re-renders from the refreshed configuration.
-    setOpenFolder(null);
-    return persistApplications(next);
+    const error = await persistApplications(next);
+    if (error === null) {
+      // Keep the folder open: swap its snapshot for the refreshed folder
+      // from the config the server returned, so the edit shows in place.
+      const fresh = queryClient.getQueryData<{ applications: ReadonlyArray<EntryConfiguration> }>(['configuration']);
+      const updated = fresh?.applications.find(
+        (e) => e.type === 'folder' && e.name === target.folderName,
+      );
+      if (updated?.type === 'folder') {
+        setOpenFolder({ type: 'folder', name: updated.name, applications: updated.applications });
+      }
+    }
+    return error;
   };
 
   /** Opening a built-in app always closes every drawer/dialog and the
