@@ -741,9 +741,15 @@ function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   // Speed-dial entry management: edit mode reveals per-tile delete
   // buttons; creating goes through CreateEntryDialog.
   const [editMode, setEditMode] = useState(false);
+  // Same-tab app opening only when running as the installed app on a
+  // touch device; otherwise (desktop / browser tab) open a new window.
+  const coarsePointer = useMediaQuery('(pointer: coarse)');
+  const standaloneQuery = useMediaQuery('(display-mode: standalone)');
+  const sameTabNavigation = coarsePointer && standaloneQuery;
   const [createKind, setCreateKind] = useState<'app' | 'folder' | null>(null);
   /** When set, creation targets this folder (its empty-folder add tile). */
   const [createFolderName, setCreateFolderName] = useState<string | null>(null);
@@ -1305,8 +1311,55 @@ function App() {
     );
   }
 
+  // Home-screen swipes (only when nothing is open): rightwards opens
+  // the clocks (left drawer), leftwards the weather (right drawer),
+  // upwards the calculator (bottom drawer). Swipe-down intentionally
+  // does nothing there — it would fight the browser's pull-to-refresh.
+  // Inverse swipes close the matching drawer: leftwards closes clocks,
+  // rightwards weather, downwards calculator, upwards calendar.
+  const onHomeTouchStart = (event: React.TouchEvent): void => {
+    const touch = event.touches[0];
+    if (touch !== undefined) touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+  const onHomeTouchEnd = (event: React.TouchEvent): void => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (start === null || touch === undefined) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const horizontal = Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.5;
+    const vertical = Math.abs(dy) >= 64 && Math.abs(dy) > Math.abs(dx) * 1.5;
+    // Inverse swipe closes the currently open drawer. Settings (also a
+    // right drawer) closes on a right-to-left swipe, like weather's
+    // opening direction — unlike weather it has no swipe-open gesture.
+    if (settingsOpen && horizontal && dx < 0) { vibrate(); setSettingsOpen(false); return; }
+    if (clocksOpen && horizontal && dx < 0) { vibrate(); setClocksOpen(false); return; }
+    if (weatherOpen && horizontal && dx > 0) { vibrate(); setWeatherOpen(false); return; }
+    if (calculatorOpen && vertical && dy > 0) { vibrate(); setCalculatorOpen(false); return; }
+    if (calendarOpen && vertical && dy < 0) { vibrate(); setCalendarOpen(false); return; }
+    const anyOverlayOpen =
+      openFolder !== null || weatherOpen || calendarOpen || clocksOpen || calculatorOpen ||
+      settingsOpen || searchOpen || createKind !== null || editing !== null ||
+      pendingDelete !== null || editMode;
+    if (anyOverlayOpen) return;
+    if (horizontal) {
+      vibrate();
+      if (dx > 0) setClocksOpen(true);
+      else setWeatherOpen(true);
+    } else if (vertical && dy < 0) {
+      vibrate();
+      setCalculatorOpen(true);
+    }
+  };
+
   return (
-    <Box sx={{ minHeight: '100vh', color: 'text.primary' }}>
+    <Box
+      sx={{ minHeight: '100vh', color: 'text.primary' }}
+      onTouchStart={onHomeTouchStart}
+      onTouchEnd={onHomeTouchEnd}
+      onTouchCancel={() => { touchStartRef.current = null; }}
+    >
       <Background
         image={configuration.data?.settings.background.image}
         blur={configuration.data?.settings.background.blur ?? false}
