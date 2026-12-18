@@ -881,6 +881,9 @@ function App() {
           event.preventDefault();
           closeAllDrawers();
           setSearchOpen(true);
+          // Already open: state doesn't change, so autoFocus/refocus
+          // effect won't fire — focus the field explicitly.
+          if (searchOpen) searchInputRef.current?.focus();
           return;
         }
         // Toggle the target drawer, closing any other open drawer first
