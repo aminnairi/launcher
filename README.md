@@ -43,7 +43,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./config.json:/home/node/apps/server/config.json:ro
+      - ./config.json:/home/node/apps/server/config.json
 ```
 
 Then pull and start it:
@@ -64,12 +64,12 @@ docker compose pull && docker compose up -d
 Prefer plain Docker without Compose?
 
 ```bash
-docker run -d --name launcher -p 8000:8000 -v "$PWD/config.json:/home/node/apps/server/config.json:ro" ghcr.io/aminnairi/launcher:latest
+docker run -d --name launcher -p 8000:8000 -v "$PWD/config.json:/home/node/apps/server/config.json" ghcr.io/aminnairi/launcher:latest
 ```
 
 > The image is published as `ghcr.io/aminnairi/launcher:latest`. To build it locally instead — see [CONTRIBUTING.md](CONTRIBUTING.md#docker--production-build).
 
-Your configuration (`./config.json`) is mounted read-only into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply. Remove the volume mount to use the example configuration baked into the image as the default.
+Your configuration (`./config.json`) is mounted read-write into the container by both examples above, so you can change apps and settings without rebuilding — reload the page to apply, and in-app edits (Settings, speed dial, clocks/weather drawers) persist into it. Remove the volume mount entirely to use the example configuration baked into the image as the default (changes then persist only for the container's lifetime).
 
 ## ⚙️ Configuration
 
