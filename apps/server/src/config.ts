@@ -45,6 +45,8 @@ export const FIELD_DESCRIPTIONS = {
     'settings.oidc.scope: optional space-separated OIDC scopes requested at login. Defaults to "openid profile email".',
   'settings.oidc.label':
     'settings.oidc.label: optional label shown on the login button, e.g. "Sign in". Defaults to "Sign in".',
+  'settings.topbar.weather':
+    'settings.topbar.*: boolean flags for top-bar elements (weather, clocks, calendar, online, battery, theme). Omit a flag or set true to show it, false to hide it. Hiding an element never disables its keyboard shortcut.',
   'settings.searchEngine':
     'settings.searchEngine: URL template opened (in a new tab) when Enter is pressed in the search bar and no app matches. It must contain the placeholder {query}, e.g. "https://www.google.com/search?q={query}".',
 } as const;
@@ -189,6 +191,18 @@ export const configurationSchema = z.object({
       .transform((value) => (Array.isArray(value) ? value : [value])),
     // World clocks are defined here (settings), never added from the UI.
     clocks: z.array(clockSchema),
+    // Top-bar icon visibility. Every flag is optional: omitted means
+    // shown (the client treats undefined as true).
+    topbar: z
+      .object({
+        weather: z.boolean({ message: 'settings.topbar.weather must be a boolean' }).optional(),
+        clocks: z.boolean({ message: 'settings.topbar.clocks must be a boolean' }).optional(),
+        calendar: z.boolean({ message: 'settings.topbar.calendar must be a boolean' }).optional(),
+        online: z.boolean({ message: 'settings.topbar.online must be a boolean' }).optional(),
+        battery: z.boolean({ message: 'settings.topbar.battery must be a boolean' }).optional(),
+        theme: z.boolean({ message: 'settings.topbar.theme must be a boolean' }).optional(),
+      })
+      .optional(),
     background: z.object({
       // Optional custom background image URL; when omitted a random
       // Unsplash mountain photo is used.
@@ -231,6 +245,16 @@ export const settingsUpdateSchema = z.strictObject({
     .optional(),
   weather: z.array(weatherSettingsSchema).min(1).optional(),
   clocks: z.array(clockSchema).optional(),
+  topbar: z
+    .strictObject({
+      weather: z.boolean().optional(),
+      clocks: z.boolean().optional(),
+      calendar: z.boolean().optional(),
+      online: z.boolean().optional(),
+      battery: z.boolean().optional(),
+      theme: z.boolean().optional(),
+    })
+    .optional(),
   applications: z.array(entrySchema).optional(),
 });
 export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>;
@@ -240,6 +264,13 @@ export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>;
  * Template-literal index segments keep per-row fields (weather/clocks) type-safe.
  */
 export type SettingsField =
+  | 'topbar'
+  | 'topbar.weather'
+  | 'topbar.clocks'
+  | 'topbar.calendar'
+  | 'topbar.online'
+  | 'topbar.battery'
+  | 'topbar.theme'
   | 'searchEngine'
   | 'background'
   | 'background.image'
@@ -319,6 +350,7 @@ const describePath = (path: ReadonlyArray<PropertyKey>): keyof typeof FIELD_DESC
   if (path[0] === 'settings' && path[1] === 'background') {
     return path[2] === 'blur' ? 'settings.background.blur' : 'settings.background.image';
   }
+  if (path[0] === 'settings' && path[1] === 'topbar') return 'settings.topbar.weather';
   if (path[0] === 'settings' && path[1] === 'searchEngine') return 'settings.searchEngine';
   if (path[0] === 'applications') return 'applications';
   return 'root';

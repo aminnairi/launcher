@@ -173,6 +173,13 @@ export const appRouter = t.router({
             delete (mergedSettings['background'] as Record<string, unknown>)['image'];
           }
         }
+        if (inputData.topbar !== undefined) {
+          const currentTopbar =
+            typeof currentSettings['topbar'] === 'object' && currentSettings['topbar'] !== null
+              ? (currentSettings['topbar'] as Record<string, unknown>)
+              : {};
+          mergedSettings['topbar'] = { ...currentTopbar, ...inputData.topbar };
+        }
         if (inputData.weather !== undefined) mergedSettings['weather'] = inputData.weather;
         if (inputData.clocks !== undefined) mergedSettings['clocks'] = inputData.clocks;
         if (inputData.applications !== undefined) {

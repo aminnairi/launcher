@@ -52,6 +52,14 @@
       "type": "local",
       "email": "admin@example.com",
       "password": "change-me-local-password"
+    },
+    "topbar": {
+      "weather": true,
+      "clocks": true,
+      "calendar": true,
+      "online": true,
+      "battery": true,
+      "theme": true
     }
   },
   "applications": [
